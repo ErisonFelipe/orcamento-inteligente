@@ -119,6 +119,40 @@ def clear_all_transactions(
     Use com cuidado! Esta ação não pode ser desfeita.
     """
     crud_transaction.clear_all(db)
+    
+# ---------------------------------------------------------------------------
+# GET /transactions/calendar — buscar todas as transações de um mês
+# ---------------------------------------------------------------------------
+@router.get(
+    "/calendar",
+    response_model=list[TransactionRead],
+    summary="Listar transações para o calendário",
+)
+def list_calendar_transactions(
+    db: Annotated[Session, Depends(get_db)],
+    month: int = Query(..., ge=1, le=12),
+    year: int = Query(...),
+) -> list[TransactionRead]:
+    """
+    Retorna todas as transações de um mês específico, sem paginação.
+    Usado para renderizar o calendário financeiro.
+    """
+    # Define o primeiro e o último dia do mês
+    import calendar
+    from datetime import date
+    
+    first_day = date(year, month, 1)
+    last_day = date(year, month, calendar.monthrange(year, month)[1])
+    
+    # Chama o get_multi sem skip/limit (ou um limite bem alto) para pegar tudo
+    items, _, _, _ = crud_transaction.get_multi(
+        db, 
+        skip=0, 
+        limit=500, # Limite de segurança
+        date_from=first_day, 
+        date_to=last_day
+    )
+    return items
 
 
 # ---------------------------------------------------------------------------

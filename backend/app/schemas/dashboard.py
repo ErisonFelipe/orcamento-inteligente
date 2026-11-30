@@ -4,7 +4,7 @@ Schemas para os dados agregados do Dashboard.
 
 from decimal import Decimal
 from pydantic import BaseModel
-
+from datetime import date
 
 class CategoryExpense(BaseModel):
     category_id: int | None
@@ -50,6 +50,8 @@ class AnnualWealthSummary(BaseModel):
 
 class CashflowMonth(BaseModel):
     month: str
+    income: Decimal  
+    expense: Decimal 
     balance: Decimal
 
 
@@ -70,3 +72,15 @@ class ProjectionResponse(BaseModel):
     current_balance: Decimal
     average_monthly_net: Decimal
     projection: list[ProjectionMonth]
+    
+class RecurringExpense(BaseModel):
+    description: str
+    average_amount: Decimal
+    category_name: str | None
+    category_color: str | None
+    next_estimated_date: date
+    months_detected: int
+
+class RecurringExpensesResponse(BaseModel):
+    total_monthly: Decimal
+    expenses: list[RecurringExpense]

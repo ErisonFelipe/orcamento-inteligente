@@ -6,6 +6,7 @@ import calendar
 from datetime import date, timedelta
 from decimal import Decimal
 from typing import Annotated
+from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import func, select, case
@@ -18,7 +19,7 @@ from app.models.investment import Investment
 from app.schemas.dashboard import (
     CategoryExpense, DashboardSummary, MonthlySummary, ForecastInfo,
     AnnualWealthSummary, CashflowForecast, CashflowMonth,
-    ProjectionResponse, ProjectionMonth
+    ProjectionResponse, ProjectionMonth, RecurringExpensesResponse, RecurringExpense
 )
 
 router = APIRouter(prefix="/dashboard", tags=["dashboard"])
@@ -169,31 +170,62 @@ def get_annual_wealth(db: Annotated[Session, Depends(get_db)], year: int = date.
 @router.get("/cashflow", response_model=CashflowForecast)
 def get_cashflow_forecast(db: Annotated[Session, Depends(get_db)], months: int = Query(6, ge=1, le=12)):
     today = date.today()
+    
+    # 1. Saldo Atual
     stmt_past = select(func.sum(case((Transaction.type == TransactionType.INCOME, Transaction.amount), else_=-Transaction.amount))).where(Transaction.date <= today)
     current_balance = db.scalar(stmt_past) or Decimal(0)
 
+    # 2. Média dos últimos 3 meses (para projetar meses sem contas agendadas)
+    start_avg = today - timedelta(days=90)
+    stmt_avg = select(
+        func.sum(case((Transaction.type == TransactionType.INCOME, Transaction.amount), else_=0)).label("income"),
+        func.sum(case((Transaction.type == TransactionType.EXPENSE, Transaction.amount), else_=0)).label("expense")
+    ).where(Transaction.date >= start_avg).where(Transaction.date <= today)
+    
+    res_avg = db.execute(stmt_avg).first()
+    avg_income = Decimal(res_avg.income or 0) / 3
+    avg_expense = Decimal(res_avg.expense or 0) / 3
+
+    # 3. Contas Futuras Agendadas
     future_month_col = func.to_char(Transaction.date, 'YYYY-MM').label('month')
     stmt_future = (
-        select(future_month_col, func.sum(case((Transaction.type == TransactionType.INCOME, Transaction.amount), else_=0)).label("income"), func.sum(case((Transaction.type == TransactionType.EXPENSE, Transaction.amount), else_=0)).label("expense"))
-        .where(Transaction.date > today).group_by(future_month_col).order_by(future_month_col.asc()).limit(months)
+        select(
+            future_month_col, 
+            func.sum(case((Transaction.type == TransactionType.INCOME, Transaction.amount), else_=0)).label("income"), 
+            func.sum(case((Transaction.type == TransactionType.EXPENSE, Transaction.amount), else_=0)).label("expense")
+        )
+        .where(Transaction.date > today)
+        .group_by(future_month_col)
     )
     future_result = db.execute(stmt_future).all()
+    future_dict = {row.month: (Decimal(row.income or 0), Decimal(row.expense or 0)) for row in future_result}
 
     forecast_list = []
     running_balance = current_balance
-    future_dict = {row.month: (Decimal(row.income or 0), Decimal(row.expense or 0)) for row in future_result}
-
     current_y, current_m = today.year, today.month
+
     for _ in range(months):
         current_m += 1
         if current_m > 12:
             current_m = 1
             current_y += 1
         month_str = f"{current_y}-{current_m:02d}"
-        if month_str in future_dict:
-            inc, exp = future_dict[month_str]
-            running_balance += (inc - exp)
-        forecast_list.append(CashflowMonth(month=month_str, balance=running_balance))
+        
+        # Soma a média com as contas agendadas para o mês
+        scheduled_inc, scheduled_exp = future_dict.get(month_str, (Decimal(0), Decimal(0)))
+        proj_income = avg_income + scheduled_inc
+        proj_expense = avg_expense + scheduled_exp
+        
+        running_balance += (proj_income - proj_expense)
+        
+        forecast_list.append(
+            CashflowMonth(
+                month=month_str, 
+                income=proj_income,
+                expense=proj_expense,
+                balance=running_balance
+            )
+        )
 
     return CashflowForecast(current_balance=current_balance, forecast=forecast_list)
 
@@ -254,3 +286,72 @@ def get_12_month_projection(db: Annotated[Session, Depends(get_db)]):
         ))
 
     return ProjectionResponse(current_balance=current_balance, average_monthly_net=avg_net, projection=projection_list)
+
+@router.get("/recurring-expenses", response_model=RecurringExpensesResponse)
+def get_recurring_expenses(
+    db: Annotated[Session, Depends(get_db)],
+):
+    """
+    Identifica gastos recorrentes baseado no histórico dos últimos 90 dias.
+    """
+    today = date.today()
+    start_date = today - timedelta(days=90)
+
+    # 1. Agrupa as despesas por descrição e conta em quantos meses distintos elas apareceram
+    month_col = func.to_char(Transaction.date, 'YYYY-MM')
+    
+    stmt = (
+        select(
+            func.lower(Transaction.description).label("description"),
+            func.avg(Transaction.amount).label("avg_amount"),
+            func.count(func.distinct(month_col)).label("months_count"),
+            func.max(Transaction.date).label("last_date"),
+            Category.name.label("category_name"),
+            Category.color.label("category_color")
+        )
+        .outerjoin(Category, Transaction.category_id == Category.id)
+        .where(Transaction.type == TransactionType.EXPENSE)
+        .where(Transaction.date >= start_date)
+        .group_by(func.lower(Transaction.description), Category.name, Category.color)
+        .having(func.count(func.distinct(month_col)) >= 2) # Apareceu em pelo menos 2 meses
+        .order_by(func.avg(Transaction.amount).desc())
+    )
+
+    results = db.execute(stmt).all()
+
+    recurring_expenses = []
+    total_monthly = Decimal(0)
+
+    for row in results:
+        # Calcula a próxima data estimada (última data + 1 mês)
+        last_date = row.last_date
+        next_month = last_date.month + 1
+        next_year = last_date.year
+        if next_month > 12:
+            next_month = 1
+            next_year += 1
+            
+        # Lida com fim de mês (ex: 31/01 + 1 mês = 28/02)
+        import calendar
+        last_day_of_next_month = calendar.monthrange(next_year, next_month)[1]
+        next_day = min(last_date.day, last_day_of_next_month)
+        next_date = date(next_year, next_month, next_day)
+
+        avg_amount = Decimal(row.avg_amount or 0)
+        total_monthly += avg_amount
+
+        recurring_expenses.append(
+            RecurringExpense(
+                description=row.description.capitalize(),
+                average_amount=avg_amount,
+                category_name=row.category_name or "Sem categoria",
+                category_color=row.category_color or "#94a3b8",
+                next_estimated_date=next_date,
+                months_detected=row.months_count
+            )
+        )
+
+    return RecurringExpensesResponse(
+        total_monthly=total_monthly,
+        expenses=recurring_expenses
+    )

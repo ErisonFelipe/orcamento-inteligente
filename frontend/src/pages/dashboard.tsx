@@ -59,10 +59,17 @@ export function DashboardPage() {
   const hasMonths = barData.length > 0
 
   // Dados do Fluxo de Caixa (6 meses)
-  const cashflowData = Array.isArray(cashflow?.forecast) ? cashflow.forecast.map(item => ({
-    month: formatMonthLabel(item.month), balance: Number(item.balance)
+const cashflowData = Array.isArray(cashflow?.forecast) ? cashflow.forecast.map(item => ({
+    month: formatMonthLabel(item.month), 
+    income: Number(item.income),
+    expense: Number(item.expense),
+    balance: Number(item.balance)
   })) : []
-  const cashflowConfig = { balance: { label: "Saldo Projetado", color: "var(--primary)" } } satisfies ChartConfig
+  
+  const cashflowConfig = {
+    income: { label: "Entradas Previstas", color: "var(--income)" },
+    expense: { label: "Saídas Previstas", color: "var(--expense)" },
+  } satisfies ChartConfig
 
   // Dados da Previsibilidade (12 meses)
   const projectionList = Array.isArray(projection?.projection) ? projection.projection : []
@@ -143,9 +150,9 @@ export function DashboardPage() {
       )}
 
       {/* ASSISTENTE DE PREVISIBILIDADE (12 MESES) */}
-      <Card className="border-primary/20 shadow-sm">
+     <Card className="border-insight/30 shadow-sm">
         <CardHeader className="pb-2">
-          <CardTitle className="flex items-center gap-2 text-primary">
+          <CardTitle className="flex items-center gap-2 text-insight">
             <Sparkles className="h-5 w-5" />
             Assistente de Previsibilidade
           </CardTitle>
@@ -165,9 +172,9 @@ export function DashboardPage() {
                 {formatCurrency(projection?.average_monthly_net || "0")}
               </p>
             </div>
-            <div className={`p-4 rounded-lg border ${Number(lastMonthProjection) >= 0 ? 'bg-primary/5 border-primary/20' : 'bg-destructive/5 border-destructive/20'}`}>
+            <div className={`p-4 rounded-lg border ${Number(lastMonthProjection) >= 0 ? 'bg-insight/5 border-insight/20' : 'bg-destructive/5 border-destructive/20'}`}>
               <p className="text-sm text-muted-foreground">Saldo em 12 meses</p>
-              <p className={`text-xl font-bold ${Number(lastMonthProjection) >= 0 ? 'text-primary' : 'text-destructive'}`}>
+              <p className={`text-xl font-bold ${Number(lastMonthProjection) >= 0 ? 'text-insight' : 'text-destructive'}`}>
                 {formatCurrency(lastMonthProjection)}
               </p>
             </div>
@@ -236,31 +243,27 @@ export function DashboardPage() {
         </Card>
       )}
 
-      {/* GRÁFICOS ANTIGOS */}
+      {/* GRÁFICO DE FLUXO DE CAIXA FUTURO */}
       {cashflowData.length > 0 && (
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Activity className="h-5 w-5 text-primary" /> Fluxo de Caixa Realista
+              <Activity className="h-5 w-5 text-primary" /> Fluxo de Caixa Futuro
             </CardTitle>
-            <CardDescription>Contas agendadas para os próximos 6 meses.</CardDescription>
+            <CardDescription>Entradas e saídas projetadas para os próximos 6 meses.</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="h-[200px] w-full mt-4">
+            <div className="h-[250px] w-full mt-4">
               <ChartContainer config={cashflowConfig} className="h-full w-full">
-                <AreaChart data={cashflowData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
-                  <defs>
-                    <linearGradient id="fillBalance" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="var(--color-balance)" stopOpacity={0.3}/>
-                      <stop offset="95%" stopColor="var(--color-balance)" stopOpacity={0}/>
-                    </linearGradient>
-                  </defs>
+                <BarChart data={cashflowData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" />
                   <XAxis dataKey="month" tickLine={false} axisLine={false} tickMargin={8} />
                   <YAxis tickLine={false} axisLine={false} tickMargin={8} tickFormatter={(val) => `R$ ${val}`} />
-                  <ChartTooltip cursor={false} content={<ChartTooltipContent indicator="dot" />} />
-                  <Area type="monotone" dataKey="balance" stroke="var(--color-balance)" fill="url(#fillBalance)" strokeWidth={2} />
-                </AreaChart>
+                  <ChartTooltip cursor={false} content={<ChartTooltipContent indicator="dashed" />} />
+                  <ChartLegend content={<ChartLegendContent />} />
+                  <Bar dataKey="income" fill="var(--color-income)" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="expense" fill="var(--color-expense)" radius={[4, 4, 0, 0]} />
+                </BarChart>
               </ChartContainer>
             </div>
           </CardContent>

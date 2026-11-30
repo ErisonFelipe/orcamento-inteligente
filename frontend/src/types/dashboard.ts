@@ -42,6 +42,8 @@ export interface AnnualWealthSummary {
 
 export interface CashflowMonth {
   month: string;
+  income: string;   // <-- NOVO
+  expense: string;
   balance: string;
 }
 

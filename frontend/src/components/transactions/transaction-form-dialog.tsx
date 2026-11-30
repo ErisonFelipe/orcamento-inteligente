@@ -300,8 +300,16 @@ export function TransactionFormDialog({ open, onOpenChange, transaction }: Trans
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <Label htmlFor="category_id">Categoria</Label>
-              {isPredicting && <span className="text-xs text-primary flex items-center gap-1 animate-pulse"><Sparkles className="h-3 w-3" /> Pensando...</span>}
-              {!isPredicting && aiSuggested && <span className="text-xs text-primary flex items-center gap-1"><Sparkles className="h-3 w-3" /> Sugerido pela IA</span>}
+              {isPredicting && (
+                <span className="text-xs text-insight flex items-center gap-1 animate-pulse">
+                  <Sparkles className="h-3 w-3" /> Pensando...
+                </span>
+              )}
+              {!isPredicting && aiSuggested && (
+                <span className="text-xs text-insight flex items-center gap-1">
+                  <Sparkles className="h-3 w-3" /> Sugerido pela IA
+                </span>
+              )}
             </div>
             <Controller
               control={form.control}

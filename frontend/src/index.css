@@ -2,7 +2,7 @@
    1. Fontes — Inter via Google Fonts
    ------------------------------------------------------------------ */
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
-
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 /* ------------------------------------------------------------------
    2. Tailwind CSS v4 + animações do shadcn
    ------------------------------------------------------------------ */
@@ -43,6 +43,7 @@
   /* Cores da MARCA — customizadas para o Orçamento Inteligente */
   --color-income: var(--income);
   --color-expense: var(--expense);
+  --color-insight: var(--insight);
 
   /* Raios — derivados de --radius */
   --radius-sm: calc(var(--radius) - 4px);
@@ -52,8 +53,12 @@
 
   /* Tipografia */
   --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+  --font-heading: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
 }
 
+/* ------------------------------------------------------------------
+   4. Tema CLARO (padrão)
+   ------------------------------------------------------------------ */
 /* ------------------------------------------------------------------
    4. Tema CLARO (padrão)
    ------------------------------------------------------------------ */
@@ -61,72 +66,81 @@
   --radius: 0.75rem;
 
   --background: #fafafa;
-  --foreground: #18181b;
+  
+  /* NOVO: Textos principais em Azul Petróleo */
+  --foreground: #0f172a;       
 
   --card: #ffffff;
-  --card-foreground: #18181b;
+  --card-foreground: #0f172a;
 
   --popover: #ffffff;
-  --popover-foreground: #18181b;
+  --popover-foreground: #0f172a;
 
-  --primary: #6366f1;          /* Indigo — cor da marca */
+  /* Primária: Verde Esmeralda Tech (mantida) */
+  --primary: #059669;          
   --primary-foreground: #ffffff;
 
-  --secondary: #f4f4f5;
-  --secondary-foreground: #18181b;
+  --secondary: #f1f5f9; /* Tom de fundo levemente azulado */
+  --secondary-foreground: #0f172a;
 
-  --muted: #f4f4f5;
-  --muted-foreground: #71717a;
+  --muted: #f8fafc;
+  /* NOVO: Textos secundários em tom de azul acinzentado */
+  --muted-foreground: #475569; 
 
-  --accent: #eef2ff;
-  --accent-foreground: #4338ca;
+  /* Accent: Fundo suave para hovers e itens ativos */
+  --accent: #ecfdf5;           
+  --accent-foreground: #064e3b; 
 
   --destructive: #f43f5e;
   --destructive-foreground: #ffffff;
 
-  --border: #e4e4e7;
-  --input: #e4e4e7;
-  --ring: #6366f1;
+  --border: #e2e8f0; /* Borda sutilmente azulada */
+  --input: #e2e8f0;
+  
+  --ring: #059669;
 
-  /* Cores semânticas de transação */
-  --income: #10b981;           /* Emerald — receita */
-  --expense: #f43f5e;          /* Rose — despesa */
+  --income: #10b981;           
+  --expense: #f43f5e;
+  --insight: #0ea5e9;          
 }
 
 /* ------------------------------------------------------------------
    5. Tema ESCURO — ativa quando <html class="dark">
    ------------------------------------------------------------------ */
 .dark {
-  --background: #09090b;
-  --foreground: #fafafa;
+  /* O fundo continua quase preto, mas com um tiquinho de azul */
+  --background: #0b1120; 
+  --foreground: #f8fafc;
 
-  --card: #18181b;
-  --card-foreground: #fafafa;
+  /* NOVO: Os cartões ficam com o Azul Petróleo Profundo */
+  --card: #0f172a; 
+  --card-foreground: #ffffff;
 
-  --popover: #18181b;
-  --popover-foreground: #fafafa;
+  --popover: #0f172a;
+  --popover-foreground: #f8fafc;
 
-  --primary: #818cf8;          /* Indigo mais claro no escuro (contraste) */
-  --primary-foreground: #1e1b4b;
+  --primary: #10b981;          
+  --primary-foreground: #022c22;
 
-  --secondary: #27272a;
-  --secondary-foreground: #fafafa;
+  --secondary: #1e293b;
+  --secondary-foreground: #f8fafc;
 
-  --muted: #27272a;
-  --muted-foreground: #a1a1aa;
+  --muted: #1e293b;
+  --muted-foreground: #94a3b8;
 
-  --accent: #312e81;
-  --accent-foreground: #e0e7ff;
+  --accent: #064e3b;
+  --accent-foreground: #ecfdf5;
 
-  --destructive: #fb7185;
+  --destructive: #E11D48;
   --destructive-foreground: #1f0a10;
 
-  --border: #27272a;
-  --input: #27272a;
-  --ring: #818cf8;
+  --border: #1e293b; /* Borda azulada */
+  --input: #1e293b;
+  --ring: #10b981;
 
   --income: #34d399;
-  --expense: #fb7185;
+  --expense: #E11D48
+  --insight: #38bdf8;
 }
 
 /* ------------------------------------------------------------------
@@ -141,5 +155,10 @@
   }
   body {
     @apply bg-background text-foreground font-sans antialiased;
+    font-variant-numeric: tabular-nums;
+  }
+  h1, h2, h3, h4, h5, h6, .font-heading {
+    font-family: var(--font-heading);
+    letter-spacing: -0.02em;
   }
 }

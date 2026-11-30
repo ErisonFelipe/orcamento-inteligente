@@ -20,7 +20,7 @@ export function TransactionsSummary({ income, expense, balance }: TransactionsSu
           <Wallet className={cn("h-4 w-4", isNegative ? "text-expense" : "text-muted-foreground")} />
         </CardHeader>
         <CardContent>
-          <p className={cn("text-2xl font-bold tracking-tight", isNegative ? "text-expense" : "text-foreground")}>
+          <p className={cn("text-2xl font-bold tracking-tight font-heading", isNegative ? "text-expense" : "text-foreground")}>
             {formatCurrency(balance)}
           </p>
           <p className="text-xs text-muted-foreground">Receitas menos despesas</p>
@@ -33,7 +33,7 @@ export function TransactionsSummary({ income, expense, balance }: TransactionsSu
           <TrendingUp className="h-4 w-4 text-income" />
         </CardHeader>
         <CardContent>
-          <p className="text-2xl font-bold tracking-tight text-income">
+          <p className="text-2xl font-bold tracking-tight font-heading text-income">
             + {formatCurrency(income)}
           </p>
           <p className="text-xs text-muted-foreground">Total de entradas</p>
