@@ -14,7 +14,7 @@ import type {
   CategoryRead,
   CategoryUpdate,
 } from "@/types/category"
-import type { DashboardSummary, AnnualWealthSummary, CashflowForecast, ProjectionResponse, RecurringExpensesResponse } from "@/types/dashboard"
+import type { DashboardSummary, AnnualWealthSummary, CashflowForecast, ProjectionResponse, RecurringExpensesResponse,  InsightsResponse } from "@/types/dashboard"
 import type { InvestmentCreate, InvestmentListResult, InvestmentRead, InvestmentUpdate, InvestmentBulkCreate } from "@/types/investment"
 
 const API_BASE_URL = "/api/v1"
@@ -176,7 +176,6 @@ export const dashboardApi = {
     })
     return response.data
   },
-
   
   async getWealth(year: number): Promise<AnnualWealthSummary> {
     const response = await api.get<AnnualWealthSummary>("/dashboard/wealth", {
@@ -199,6 +198,16 @@ export const dashboardApi = {
 
   async getRecurringExpenses(): Promise<RecurringExpensesResponse> {
     const response = await api.get<RecurringExpensesResponse>("/dashboard/recurring-expenses")
+    return response.data
+  },
+
+  async getInsights(month: number, year: number): Promise<InsightsResponse> {
+    const response = await api.get<InsightsResponse>("/dashboard/insights", { params: { month, year } })
+    return response.data
+  },
+
+  async simulateIncome(simulated_income: number): Promise<IncomeSimulationResponse> {
+    const response = await api.post<IncomeSimulationResponse>("/dashboard/simulate-income", { simulated_income })
     return response.data
   },
 }

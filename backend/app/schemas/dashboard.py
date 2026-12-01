@@ -84,3 +84,19 @@ class RecurringExpense(BaseModel):
 class RecurringExpensesResponse(BaseModel):
     total_monthly: Decimal
     expenses: list[RecurringExpense]
+    
+class InsightItem(BaseModel):
+    type: str # "warning", "success", "info"
+    title: str
+    description: str
+    category: str
+
+class InsightsResponse(BaseModel):
+    insights: list[InsightItem]
+    
+class IncomeSimulationRequest(BaseModel):
+    simulated_income: Decimal
+
+class IncomeSimulationResponse(BaseModel):
+    current_projection: ProjectionResponse
+    simulated_projection: ProjectionResponse

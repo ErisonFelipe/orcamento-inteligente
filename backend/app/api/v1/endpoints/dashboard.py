@@ -17,9 +17,22 @@ from app.models.category import Category
 from app.models.transaction import Transaction, TransactionType
 from app.models.investment import Investment
 from app.schemas.dashboard import (
-    CategoryExpense, DashboardSummary, MonthlySummary, ForecastInfo,
-    AnnualWealthSummary, CashflowForecast, CashflowMonth,
-    ProjectionResponse, ProjectionMonth, RecurringExpensesResponse, RecurringExpense
+    CategoryExpense, 
+    DashboardSummary, 
+    MonthlySummary, 
+    ForecastInfo,
+    AnnualWealthSummary, 
+    InsightsResponse, 
+    InsightItem, 
+    IncomeSimulationRequest, 
+    IncomeSimulationResponse, 
+    ProjectionResponse, 
+    CashflowForecast, 
+    CashflowMonth,
+    ProjectionResponse, 
+    ProjectionMonth, 
+    RecurringExpensesResponse, 
+    RecurringExpense
 )
 
 router = APIRouter(prefix="/dashboard", tags=["dashboard"])
@@ -354,4 +367,162 @@ def get_recurring_expenses(
     return RecurringExpensesResponse(
         total_monthly=total_monthly,
         expenses=recurring_expenses
+    )
+    
+@router.get("/insights", response_model=InsightsResponse)
+def get_insights(
+    db: Annotated[Session, Depends(get_db)],
+    month: int = Query(..., ge=1, le=12),
+    year: int = Query(...),
+):
+    """
+    Compara os gastos do mês atual com o mês anterior e gera insights automáticos.
+    """
+    # Mês Atual
+    first_day_current = date(year, month, 1)
+    last_day_current = date(year, month, calendar.monthrange(year, month)[1])
+    
+    # Mês Anterior
+    if month == 1:
+        prev_month, prev_year = 12, year - 1
+    else:
+        prev_month, prev_year = month - 1, year
+        
+    first_day_prev = date(prev_year, prev_month, 1)
+    last_day_prev = date(prev_year, prev_month, calendar.monthrange(prev_year, prev_month)[1])
+
+    # Busca gastos agrupados por categoria (Atual)
+    stmt_current = (
+        select(Category.name, func.sum(Transaction.amount).label("total"))
+        .select_from(Transaction).join(Category, Transaction.category_id == Category.id)
+        .where(Transaction.type == TransactionType.EXPENSE)
+        .where(Transaction.date >= first_day_current).where(Transaction.date <= last_day_current)
+        .group_by(Category.name)
+    )
+    res_current = {row.name: Decimal(row.total) for row in db.execute(stmt_current).all()}
+
+    # Busca gastos agrupados por categoria (Anterior)
+    stmt_prev = (
+        select(Category.name, func.sum(Transaction.amount).label("total"))
+        .select_from(Transaction).join(Category, Transaction.category_id == Category.id)
+        .where(Transaction.type == TransactionType.EXPENSE)
+        .where(Transaction.date >= first_day_prev).where(Transaction.date <= last_day_prev)
+        .group_by(Category.name)
+    )
+    res_prev = {row.name: Decimal(row.total) for row in db.execute(stmt_prev).all()}
+
+    insights = []
+
+    # Compara as categorias que tiveram gasto neste mês
+    for cat_name, current_total in res_current.items():
+        prev_total = res_prev.get(cat_name, Decimal(0))
+        
+        # Se a categoria teve gasto no mês passado e este mês também
+        if prev_total > 0:
+            diff = current_total - prev_total
+            pct_change = (diff / prev_total) * 100
+            
+            if pct_change > 20: # Aumento maior que 20%
+                insights.append(InsightItem(
+                    type="warning",
+                    title=f"Aumento em {cat_name}",
+                    description=f"Você gastou {pct_change:.0f}% a mais com {cat_name} do que no mês passado (R$ {current_total} vs R$ {prev_total}).",
+                    category=cat_name
+                ))
+            elif pct_change < -15: # Economia maior que 15%
+                insights.append(InsightItem(
+                    type="success",
+                    title=f"Economia em {cat_name}",
+                    description=f"Parabéns! Você economizou {abs(pct_change):.0f}% em {cat_name} em relação ao mês passado.",
+                    category=cat_name
+                ))
+        elif current_total > 500: # Gastos novos muito altos em categorias que não existiam no mês anterior
+             insights.append(InsightItem(
+                type="info",
+                title=f"Novo gasto em {cat_name}",
+                description=f"Você teve R$ {current_total} em gastos com {cat_name} este mês. Fique de olho!",
+                category=cat_name
+            ))
+
+    # Se não houver dados suficientes, envia uma mensagem padrão
+    if not insights:
+        insights.append(InsightItem(
+            type="info",
+            title="Tudo sob controle",
+            description="Não detectamos variações bruscas nos seus gastos em relação ao mês passado.",
+            category="Geral"
+        ))
+
+    return InsightsResponse(insights=insights)
+
+@router.post("/simulate-income", response_model=IncomeSimulationResponse)
+def simulate_income(
+    payload: IncomeSimulationRequest,
+    db: Annotated[Session, Depends(get_db)],
+):
+    # 1. Pega a projeção atual (real) chamando a função que já criamos
+    current_projection = get_12_month_projection(db)
+    
+    # 2. Calcula o saldo atual
+    today = date.today()
+    stmt_current = select(func.sum(case((Transaction.type == TransactionType.INCOME, Transaction.amount), else_=-Transaction.amount))).where(Transaction.date <= today)
+    current_balance = db.scalar(stmt_current) or Decimal(0)
+
+    # 3. Pega a média de despesas dos últimos 90 dias
+    start_avg = today - timedelta(days=90)
+    stmt_avg = select(
+        func.sum(case((Transaction.type == TransactionType.EXPENSE, Transaction.amount), else_=0)).label("expense")
+    ).where(Transaction.date >= start_avg).where(Transaction.date <= today)
+    res_avg = db.execute(stmt_avg).first()
+    avg_expense = Decimal(res_avg.expense or 0) / 3
+
+    # 4. Busca contas agendadas
+    future_month_col = func.to_char(Transaction.date, 'YYYY-MM').label('month')
+    stmt_future = (
+        select(future_month_col, 
+               func.sum(case((Transaction.type == TransactionType.INCOME, Transaction.amount), else_=0)).label("income"), 
+               func.sum(case((Transaction.type == TransactionType.EXPENSE, Transaction.amount), else_=0)).label("expense"))
+        .where(Transaction.date > today).group_by(future_month_col)
+    )
+    future_dict = {row.month: (Decimal(row.income or 0), Decimal(row.expense or 0)) for row in db.execute(stmt_future).all()}
+
+    # 5. Monta a projeção simulada
+    simulated_list = []
+    running_balance = current_balance
+    current_y, current_m = today.year, today.month
+    simulated_income = Decimal(payload.simulated_income)
+
+    for _ in range(12):
+        current_m += 1
+        if current_m > 12:
+            current_m = 1
+            current_y += 1
+        month_str = f"{current_y}-{current_m:02d}"
+        
+        proj_income = simulated_income # AQUI ESTÁ A DIFERENÇA: usamos o valor simulado
+        proj_expense = avg_expense
+        
+        if month_str in future_dict:
+            scheduled_inc, scheduled_exp = future_dict[month_str]
+            proj_income += scheduled_inc # Soma contas extras agendadas
+            proj_expense += scheduled_exp
+
+        running_balance += (proj_income - proj_expense)
+        
+        alert = None
+        if running_balance < 0:
+            alert = f"Alerta: Saldo negativo em {month_str} com esta renda."
+
+        simulated_list.append(ProjectionMonth(
+            month=month_str, projected_balance=running_balance,
+            projected_income=proj_income, projected_expense=proj_expense, alert_message=alert
+        ))
+
+    return IncomeSimulationResponse(
+        current_projection=current_projection,
+        simulated_projection=ProjectionResponse(
+            current_balance=current_balance,
+            average_monthly_net=simulated_income - avg_expense,
+            projection=simulated_list
+        )
     )

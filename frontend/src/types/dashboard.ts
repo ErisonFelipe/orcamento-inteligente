@@ -79,3 +79,19 @@ export interface RecurringExpensesResponse {
   total_monthly: string;
   expenses: RecurringExpense[];
 }
+
+export interface InsightItem {
+  type: "warning" | "success" | "info";
+  title: string;
+  description: string;
+  category: string;
+}
+
+export interface InsightsResponse {
+  insights: InsightItem[];
+}
+
+export interface IncomeSimulationResponse {
+  current_projection: ProjectionResponse;
+  simulated_projection: ProjectionResponse;
+}

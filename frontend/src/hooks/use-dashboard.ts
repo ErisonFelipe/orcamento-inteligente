@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query"
+import { useQuery, useMutation } from "@tanstack/react-query"
 import { dashboardApi } from "@/services/api"
 
 export const dashboardKeys = {
@@ -8,6 +8,7 @@ export const dashboardKeys = {
   cashflow: (months: number) => [...dashboardKeys.all, "cashflow", months] as const,
   projection: () => [...dashboardKeys.all, "projection"] as const,
   recurring: () => [...dashboardKeys.all, "recurring"] as const,
+  insights: (month: number, year: number) => [...dashboardKeys.all, "insights", month, year] as const,
 }
 
 export function useDashboardSummary(month?: number, year?: number) {
@@ -42,5 +43,19 @@ export function useRecurringExpenses() {
   return useQuery({
     queryKey: dashboardKeys.recurring(),
     queryFn: () => dashboardApi.getRecurringExpenses(),
+  })
+}
+
+export function useInsights(month: number, year: number) {
+  return useQuery({
+    queryKey: dashboardKeys.insights(month, year),
+    queryFn: () => dashboardApi.getInsights(month, year),
+  })
+}
+
+// É AQUI QUE ESTAVA O ERRO: Faltava a importação do useMutation e a declaração da função
+export function useSimulateIncome() {
+  return useMutation({
+    mutationFn: (income: number) => dashboardApi.simulateIncome(income),
   })
 }

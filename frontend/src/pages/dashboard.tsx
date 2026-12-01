@@ -1,15 +1,26 @@
 import { useState } from "react"
-import { Pie, PieChart, Cell, Bar, BarChart, XAxis, YAxis, Area, AreaChart, CartesianGrid, Line, LineChart, ReferenceLine } from "recharts"
-import { PieChart as PieIcon, AlertTriangle, Activity, ShieldAlert, Sparkles, RefreshCcw, CalendarClock } from "lucide-react"
+import { Pie, PieChart, Cell, Bar, BarChart, XAxis, YAxis, CartesianGrid, Line, LineChart, ReferenceLine } from "recharts"
+import { PieChart as PieIcon, AlertTriangle, Activity, ShieldAlert, Sparkles, RefreshCcw, CalendarClock, TrendingUp } from "lucide-react"
 import { format, parseISO } from "date-fns"
 
-import { useDashboardSummary, useCashflowForecast, useFinancialProjection, useRecurringExpenses } from "@/hooks/use-dashboard"
+import { 
+  useDashboardSummary, 
+  useCashflowForecast, 
+  useFinancialProjection, 
+  useRecurringExpenses,
+  useInsights,
+  useSimulateIncome
+} from "@/hooks/use-dashboard"
 import { formatCurrency } from "@/lib/format"
 import { MonthSelector } from "@/components/layout/month-selector"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { ChartContainer, ChartTooltip, ChartTooltipContent, ChartLegend, ChartLegendContent } from "@/components/ui/chart"
 import type { ChartConfig } from "@/components/ui/chart"
 import { Skeleton } from "@/components/ui/skeleton"
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
+import { Button } from "@/components/ui/button"
+import { Label } from "@/components/ui/label"
 
 function formatMonthLabel(monthStr: string) {
   const [year, month] = monthStr.split("-")
@@ -21,16 +32,29 @@ export function DashboardPage() {
   const today = new Date()
   const [month, setMonth] = useState(today.getMonth() + 1)
   const [year, setYear] = useState(today.getFullYear())
+  
+  // Estados da Simulação de Renda
+  const [simulateIncomeValue, setSimulateIncomeValue] = useState("")
+  const [isSimulateOpen, setIsSimulateOpen] = useState(false)
 
+  // Hooks de dados
   const { data, isLoading, isError } = useDashboardSummary(month, year)
   const { data: cashflow, isLoading: isLoadingCashflow } = useCashflowForecast(6)
   const { data: projection, isLoading: isLoadingProjection } = useFinancialProjection()
   const { data: recurring, isLoading: isLoadingRecurring } = useRecurringExpenses()
+  const { data: insights, isLoading: isLoadingInsights } = useInsights(month, year)
+  const simulateMutation = useSimulateIncome()
 
-  if (isLoading || isLoadingCashflow || isLoadingProjection || isLoadingRecurring) {
+  // Loading state unificado
+  if (isLoading || isLoadingCashflow || isLoadingProjection || isLoadingRecurring || isLoadingInsights) {
     return (
       <div className="space-y-4">
         <div className="flex justify-end"><Skeleton className="h-10 w-[180px]" /></div>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <Skeleton className="h-[100px] w-full" />
+          <Skeleton className="h-[100px] w-full" />
+          <Skeleton className="h-[100px] w-full" />
+        </div>
         <Skeleton className="h-[200px] w-full rounded-xl" />
         <Skeleton className="h-[300px] w-full rounded-xl" />
       </div>
@@ -41,6 +65,15 @@ export function DashboardPage() {
     return <div className="p-8 text-center text-destructive">Erro ao carregar o dashboard. Verifique se o backend está rodando.</div>
   }
 
+  const handleSimulate = () => {
+    const val = Number(simulateIncomeValue)
+    if (!isNaN(val)) {
+      simulateMutation.mutate(val, {
+        onSuccess: () => setIsSimulateOpen(false)
+      })
+    }
+  }
+
   // Dados do Gráfico de Pizza
   const pieData = Array.isArray(data.expenses_by_category) ? data.expenses_by_category.map((item) => ({
     name: item.name, total: Number(item.total), fill: item.color,
@@ -48,7 +81,7 @@ export function DashboardPage() {
   const pieConfig = pieData.reduce((acc, item) => { acc[item.name] = { label: item.name, color: item.fill }; return acc }, {} as ChartConfig)
   const hasExpenses = pieData.length > 0
 
-  // Dados do Gráfico de Barras
+  // Dados do Gráfico de Barras (Evolução Mensal)
   const barData = Array.isArray(data.monthly_summary) ? data.monthly_summary.map((item) => ({
     month: formatMonthLabel(item.month), income: Number(item.income), expense: Number(item.expense),
   })) : []
@@ -58,21 +91,23 @@ export function DashboardPage() {
   } satisfies ChartConfig
   const hasMonths = barData.length > 0
 
-  // Dados do Fluxo de Caixa (6 meses)
-const cashflowData = Array.isArray(cashflow?.forecast) ? cashflow.forecast.map(item => ({
+  // Dados do Fluxo de Caixa Futuro (6 meses) - COM ENTRADAS E SAÍDAS
+  const cashflowData = Array.isArray(cashflow?.forecast) ? cashflow.forecast.map(item => ({
     month: formatMonthLabel(item.month), 
     income: Number(item.income),
     expense: Number(item.expense),
     balance: Number(item.balance)
   })) : []
-  
   const cashflowConfig = {
     income: { label: "Entradas Previstas", color: "var(--income)" },
     expense: { label: "Saídas Previstas", color: "var(--expense)" },
   } satisfies ChartConfig
 
-  // Dados da Previsibilidade (12 meses)
-  const projectionList = Array.isArray(projection?.projection) ? projection.projection : []
+  // Dados da Previsibilidade (12 meses) e Simulação
+  const activeProjection = simulateMutation.data?.simulated_projection || projection
+  const isSimulating = !!simulateMutation.data
+  
+  const projectionList = Array.isArray(activeProjection?.projection) ? activeProjection.projection : []
   const projectionData = projectionList.map(item => ({
     month: formatMonthLabel(item.month),
     balance: Number(item.projected_balance),
@@ -94,7 +129,36 @@ const cashflowData = Array.isArray(cashflow?.forecast) ? cashflow.forecast.map(i
         <MonthSelector month={month} year={year} onChange={(m, y) => { setMonth(m); setYear(y); }} />
       </div>
 
-      {/* PREVISÃO DE FECHAMENTO DO MÊS (NOVO CARD) */}
+      {/* MOTOR DE INSIGHTS */}
+      {insights && insights.insights.length > 0 && (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {insights.insights.map((insight, idx) => (
+            <Card key={idx} className={`border-l-4 ${
+              insight.type === 'warning' ? 'border-l-destructive bg-destructive/5' : 
+              insight.type === 'success' ? 'border-l-income bg-income/5' : 
+              'border-l-insight bg-insight/5'
+            }`}>
+              <CardHeader className="py-3 px-4">
+                <CardTitle className={`text-sm flex items-center gap-2 ${
+                  insight.type === 'warning' ? 'text-destructive' : 
+                  insight.type === 'success' ? 'text-income' : 
+                  'text-insight'
+                }`}>
+                  {insight.type === 'warning' ? <AlertTriangle className="h-4 w-4" /> : 
+                   insight.type === 'success' ? <TrendingUp className="h-4 w-4" /> : 
+                   <Sparkles className="h-4 w-4" />}
+                  {insight.title}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="px-4 pb-3 pt-0">
+                <p className="text-xs text-muted-foreground">{insight.description}</p>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      {/* PREVISÃO DE FECHAMENTO DO MÊS */}
       {forecast && (
         <Card className="border-primary/30 bg-primary/5 shadow-sm">
           <CardHeader className="pb-2">
@@ -107,8 +171,6 @@ const cashflowData = Array.isArray(cashflow?.forecast) ? cashflow.forecast.map(i
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            
-            {/* Barra de Progresso do Mês */}
             <div className="space-y-1">
               <div className="flex justify-between text-xs text-muted-foreground">
                 <span>Progresso do mês</span>
@@ -149,27 +211,75 @@ const cashflowData = Array.isArray(cashflow?.forecast) ? cashflow.forecast.map(i
         </Card>
       )}
 
-      {/* ASSISTENTE DE PREVISIBILIDADE (12 MESES) */}
-     <Card className="border-insight/30 shadow-sm">
+      {/* ASSISTENTE DE PREVISIBILIDADE */}
+      <Card className="border-insight/30 shadow-sm relative overflow-hidden">
+        
+        {/* Faixa visual indicando que está em modo simulação */}
+        {isSimulating && (
+           <div className="bg-insight text-white text-xs font-bold px-3 py-1 absolute top-0 right-0 rounded-bl-lg flex items-center gap-2">
+             <Sparkles className="h-3 w-3" /> MODO SIMULAÇÃO ATIVO
+             <button onClick={() => simulateMutation.reset()} className="ml-2 underline hover:text-white/80">Limpar</button>
+           </div>
+        )}
+
         <CardHeader className="pb-2">
-          <CardTitle className="flex items-center gap-2 text-insight">
-            <Sparkles className="h-5 w-5" />
-            Assistente de Previsibilidade
-          </CardTitle>
-          <CardDescription>
-            Projeção do seu saldo para os próximos 12 meses.
-          </CardDescription>
+          <div className="flex justify-between items-start">
+            <div>
+              <CardTitle className="flex items-center gap-2 text-insight">
+                <Sparkles className="h-5 w-5" />
+                Assistente de Previsibilidade
+              </CardTitle>
+              <CardDescription>
+                Projeção do seu saldo para os próximos 12 meses.
+              </CardDescription>
+            </div>
+            
+            {/* BOTÃO DE SIMULAR */}
+            <Dialog open={isSimulateOpen} onOpenChange={setIsSimulateOpen}>
+              <DialogTrigger asChild>
+                <Button variant="outline" size="sm" className="gap-2 border-insight/30 text-insight hover:bg-insight/10">
+                  Simular Renda
+                </Button>
+              </DialogTrigger>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Simulação de Renda</DialogTitle>
+                  <DialogDescription>
+                    E se a sua renda mensal mudasse? Insira o novo valor para ver o impacto no seu futuro.
+                  </DialogDescription>
+                </DialogHeader>
+                <div className="space-y-4 py-4">
+                  <div className="space-y-2">
+                    <Label>Nova Renda Mensal (R$)</Label>
+                    <Input 
+                      type="number" 
+                      placeholder="Ex: 5000" 
+                      value={simulateIncomeValue}
+                      onChange={(e) => setSimulateIncomeValue(e.target.value)}
+                    />
+                  </div>
+                </div>
+                <DialogFooter>
+                  <Button variant="outline" onClick={() => setIsSimulateOpen(false)}>Cancelar</Button>
+                  <Button onClick={handleSimulate} disabled={simulateMutation.isPending}>
+                    {simulateMutation.isPending ? "Calculando..." : "Simular"}
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
+          </div>
         </CardHeader>
+        
         <CardContent className="space-y-6">
           <div className="grid gap-4 md:grid-cols-3">
             <div className="bg-muted/30 p-4 rounded-lg border">
               <p className="text-sm text-muted-foreground">Saldo Hoje</p>
-              <p className="text-xl font-bold">{formatCurrency(projection?.current_balance || "0")}</p>
+              <p className="text-xl font-bold">{formatCurrency(activeProjection?.current_balance || "0")}</p>
             </div>
             <div className="bg-muted/30 p-4 rounded-lg border">
               <p className="text-sm text-muted-foreground">Sobra Média Mensal</p>
-              <p className={`text-xl font-bold ${Number(projection?.average_monthly_net) >= 0 ? 'text-income' : 'text-expense'}`}>
-                {formatCurrency(projection?.average_monthly_net || "0")}
+              <p className={`text-xl font-bold ${Number(activeProjection?.average_monthly_net) >= 0 ? 'text-income' : 'text-expense'}`}>
+                {formatCurrency(activeProjection?.average_monthly_net || "0")}
               </p>
             </div>
             <div className={`p-4 rounded-lg border ${Number(lastMonthProjection) >= 0 ? 'bg-insight/5 border-insight/20' : 'bg-destructive/5 border-destructive/20'}`}>
