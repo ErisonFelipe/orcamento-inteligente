@@ -9,6 +9,7 @@ export const dashboardKeys = {
   projection: () => [...dashboardKeys.all, "projection"] as const,
   recurring: () => [...dashboardKeys.all, "recurring"] as const,
   insights: (month: number, year: number) => [...dashboardKeys.all, "insights", month, year] as const,
+  expenseIncreases: (month: number, year: number) => [...dashboardKeys.all, "expense-increases", month, year] as const,
 }
 
 export function useDashboardSummary(month?: number, year?: number) {
@@ -57,5 +58,12 @@ export function useInsights(month: number, year: number) {
 export function useSimulateIncome() {
   return useMutation({
     mutationFn: (income: number) => dashboardApi.simulateIncome(income),
+  })
+}
+
+export function useExpenseIncreases(month: number, year: number) {
+  return useQuery({
+    queryKey: dashboardKeys.expenseIncreases(month, year),
+    queryFn: () => dashboardApi.getExpenseIncreases(month, year),
   })
 }

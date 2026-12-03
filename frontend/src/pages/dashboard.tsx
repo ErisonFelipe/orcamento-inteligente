@@ -9,8 +9,10 @@ import {
   useFinancialProjection, 
   useRecurringExpenses,
   useInsights,
-  useSimulateIncome
+  useSimulateIncome, 
+  useExpenseIncreases
 } from "@/hooks/use-dashboard"
+
 import { formatCurrency } from "@/lib/format"
 import { MonthSelector } from "@/components/layout/month-selector"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -21,6 +23,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, Dialog
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
+
 
 // IMPORTANDO OS TIPOS PARA O TYPESCRIPT NÃO RECLAMAR
 import type { CategoryExpense, MonthlySummary, ProjectionMonth, InsightItem } from "@/types/dashboard"
@@ -44,9 +47,10 @@ export function DashboardPage() {
   const { data: projection, isLoading: isLoadingProjection } = useFinancialProjection()
   const { data: recurring, isLoading: isLoadingRecurring } = useRecurringExpenses()
   const { data: insights, isLoading: isLoadingInsights } = useInsights(month, year)
+    const { data: expenseIncreases, isLoading: isLoadingIncreases } = useExpenseIncreases(month, year)
   const simulateMutation = useSimulateIncome()
 
-  if (isLoading || isLoadingCashflow || isLoadingProjection || isLoadingRecurring || isLoadingInsights) {
+  if (isLoading || isLoadingCashflow || isLoadingProjection || isLoadingRecurring || isLoadingInsights || isLoadingIncreases) {
     return (
       <div className="space-y-4">
         <div className="flex justify-end"><Skeleton className="h-10 w-[180px]" /></div>
@@ -155,6 +159,54 @@ export function DashboardPage() {
             </Card>
           ))}
         </div>
+      )}
+
+      {/* RADAR DE GASTOS (DETECTOR DE AUMENTO) */}
+      {expenseIncreases && expenseIncreases.increases.length > 0 && (
+        <Card className="border-destructive/20 shadow-sm">
+          <CardHeader className="pb-3">
+            <CardTitle className="flex items-center gap-2 text-destructive">
+              <TrendingUp className="h-5 w-5" />
+              Radar de Gastos (Categorias em Alta)
+            </CardTitle>
+            <CardDescription>
+              Comparação com o mês anterior. Fique de olho nestas categorias!
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-4">
+              {expenseIncreases.increases.map((inc, idx) => (
+                <div key={idx} className="flex items-center gap-4">
+                  <div 
+                    className="h-8 w-8 rounded-full flex items-center justify-center text-white font-bold text-xs shrink-0" 
+                    style={{ backgroundColor: inc.category_color }}
+                  >
+                    {inc.category_name.charAt(0)}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex justify-between items-center mb-1">
+                      <span className="font-medium text-sm truncate">{inc.category_name}</span>
+                      <span className="text-xs font-semibold text-destructive">
+                        +{formatCurrency(inc.difference)} ({inc.percentage}%)
+                      </span>
+                    </div>
+                    {/* Barra de progresso visual representando o tamanho do aumento */}
+                    <div className="h-1.5 w-full bg-muted rounded-full overflow-hidden">
+                      <div 
+                        className="h-full bg-destructive rounded-full" 
+                        style={{ width: `${Math.min(inc.percentage, 100)}%` }} 
+                      />
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0 hidden sm:block">
+                     <p className="text-xs text-muted-foreground">Atual</p>
+                     <p className="font-semibold text-sm">{formatCurrency(inc.current_amount)}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
       )}
 
       {/* PREVISÃO DE FECHAMENTO DO MÊS */}

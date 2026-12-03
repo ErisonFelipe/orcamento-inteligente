@@ -21,7 +21,8 @@ import type {
   ProjectionResponse, 
   RecurringExpensesResponse, 
   IncomeSimulationResponse,
-  InsightsResponse 
+  InsightsResponse,
+  ExpenseIncreasesResponse 
 } from "@/types/dashboard"
 import type { InvestmentCreate, InvestmentListResult, InvestmentRead, InvestmentUpdate, InvestmentBulkCreate } from "@/types/investment"
 
@@ -218,6 +219,11 @@ export const dashboardApi = {
     const response = await api.post<IncomeSimulationResponse>("/dashboard/simulate-income", { simulated_income })
     return response.data
   },
+
+  async getExpenseIncreases(month: number, year: number): Promise<ExpenseIncreasesResponse> {
+    const response = await api.get<ExpenseIncreasesResponse>("/dashboard/expense-increases", { params: { month, year } })
+    return response.data
+  },
 }
 
 export const investmentsApi = {
@@ -252,3 +258,4 @@ if (import.meta.env.DEV) {
   // @ts-expect-error - helper só de desenvolvimento
   window.__api = { transactionsApi, categoriesApi, dashboardApi, investmentsApi }
 }
+

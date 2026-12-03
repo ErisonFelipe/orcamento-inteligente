@@ -100,3 +100,14 @@ class IncomeSimulationRequest(BaseModel):
 class IncomeSimulationResponse(BaseModel):
     current_projection: ProjectionResponse
     simulated_projection: ProjectionResponse
+    
+class ExpenseIncrease(BaseModel):
+    category_name: str
+    category_color: str
+    current_amount: Decimal
+    previous_amount: Decimal
+    difference: Decimal
+    percentage: float
+
+class ExpenseIncreasesResponse(BaseModel):
+    increases: list[ExpenseIncrease]

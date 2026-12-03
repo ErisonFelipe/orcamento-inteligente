@@ -32,7 +32,9 @@ from app.schemas.dashboard import (
     ProjectionResponse, 
     ProjectionMonth, 
     RecurringExpensesResponse, 
-    RecurringExpense
+    RecurringExpense,
+    ExpenseIncreasesResponse,
+    ExpenseIncrease,
 )
 
 router = APIRouter(prefix="/dashboard", tags=["dashboard"])
@@ -526,3 +528,81 @@ def simulate_income(
             projection=simulated_list
         )
     )
+    
+@router.get("/expense-increases", response_model=ExpenseIncreasesResponse)
+def get_expense_increases(
+    db: Annotated[Session, Depends(get_db)],
+    month: int = Query(..., ge=1, le=12),
+    year: int = Query(...),
+):
+    """
+    Compara os gastos do mês atual com o mês anterior e retorna as categorias
+    onde houve um AUMENTO de despesas.
+    """
+    # Define as datas do mês atual
+    first_day_current = date(year, month, 1)
+    last_day_current = date(year, month, calendar.monthrange(year, month)[1])
+    
+    # Define as datas do mês anterior
+    if month == 1:
+        prev_month, prev_year = 12, year - 1
+    else:
+        prev_month, prev_year = month - 1, year
+        
+    first_day_prev = date(prev_year, prev_month, 1)
+    last_day_prev = date(prev_year, prev_month, calendar.monthrange(prev_year, prev_month)[1])
+
+    # 1. Busca os gastos do mês atual por categoria
+    stmt_current = (
+        select(Category.name, Category.color, func.sum(Transaction.amount).label("total"))
+        .select_from(Transaction).join(Category, Transaction.category_id == Category.id)
+        .where(Transaction.type == TransactionType.EXPENSE)
+        .where(Transaction.date >= first_day_current).where(Transaction.date <= last_day_current)
+        .group_by(Category.name, Category.color)
+    )
+    current_data = db.execute(stmt_current).all()
+
+    # 2. Busca os gastos do mês anterior por categoria
+    stmt_prev = (
+        select(Category.name, func.sum(Transaction.amount).label("total"))
+        .select_from(Transaction).join(Category, Transaction.category_id == Category.id)
+        .where(Transaction.type == TransactionType.EXPENSE)
+        .where(Transaction.date >= first_day_prev).where(Transaction.date <= last_day_prev)
+        .group_by(Category.name)
+    )
+    prev_data = {row.name: Decimal(row.total) for row in db.execute(stmt_prev).all()}
+
+    increases = []
+
+    # 3. Compara os dados
+    for row in current_data:
+        cat_name = row.name
+        current_amount = Decimal(row.total)
+        previous_amount = prev_data.get(cat_name, Decimal(0))
+
+        # Se gastou MAIS que no mês passado, adiciona na lista
+        if current_amount > previous_amount:
+            difference = current_amount - previous_amount
+            
+            # Evita mostrar diferenças muito pequenas (ex: R$ 0,50) para não poluir
+            if difference > 10:
+                if previous_amount > 0:
+                    percentage = float((difference / previous_amount) * 100)
+                else:
+                    percentage = 100.0 # Se não existia gasto antes, consideramos 100% de aumento
+
+                increases.append(
+                    ExpenseIncrease(
+                        category_name=cat_name,
+                        category_color=row.color,
+                        current_amount=current_amount,
+                        previous_amount=previous_amount,
+                        difference=difference,
+                        percentage=round(percentage, 1)
+                    )
+                )
+
+    # Ordena do maior aumento em R$ para o menor
+    increases.sort(key=lambda x: x.difference, reverse=True)
+
+    return ExpenseIncreasesResponse(increases=increases)

@@ -95,3 +95,16 @@ export interface IncomeSimulationResponse {
   current_projection: ProjectionResponse;
   simulated_projection: ProjectionResponse;
 }
+
+export interface ExpenseIncrease {
+  category_name: string;
+  category_color: string;
+  current_amount: string;
+  previous_amount: string;
+  difference: string;
+  percentage: number;
+}
+
+export interface ExpenseIncreasesResponse {
+  increases: ExpenseIncrease[];
+}
