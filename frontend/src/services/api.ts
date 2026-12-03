@@ -14,7 +14,7 @@ import type {
   CategoryRead,
   CategoryUpdate,
 } from "@/types/category"
-import type { DashboardSummary, AnnualWealthSummary, CashflowForecast, ProjectionResponse, RecurringExpensesResponse,  InsightsResponse } from "@/types/dashboard"
+import type { DashboardSummary, AnnualWealthSummary, CashflowForecast, ProjectionResponse, RecurringExpensesResponse, IncomeSimulationResponse } from "@/types/dashboard"
 import type { InvestmentCreate, InvestmentListResult, InvestmentRead, InvestmentUpdate, InvestmentBulkCreate } from "@/types/investment"
 
 const API_BASE_URL = "/api/v1"

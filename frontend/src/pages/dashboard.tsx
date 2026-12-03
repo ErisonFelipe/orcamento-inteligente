@@ -22,6 +22,9 @@ import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 
+// IMPORTANDO OS TIPOS PARA O TYPESCRIPT NÃO RECLAMAR
+import type { CategoryExpense, MonthlySummary, ProjectionMonth, InsightItem } from "@/types/dashboard"
+
 function formatMonthLabel(monthStr: string) {
   const [year, month] = monthStr.split("-")
   const date = new Date(Number(year), Number(month) - 1, 1)
@@ -33,11 +36,9 @@ export function DashboardPage() {
   const [month, setMonth] = useState(today.getMonth() + 1)
   const [year, setYear] = useState(today.getFullYear())
   
-  // Estados da Simulação de Renda
   const [simulateIncomeValue, setSimulateIncomeValue] = useState("")
   const [isSimulateOpen, setIsSimulateOpen] = useState(false)
 
-  // Hooks de dados
   const { data, isLoading, isError } = useDashboardSummary(month, year)
   const { data: cashflow, isLoading: isLoadingCashflow } = useCashflowForecast(6)
   const { data: projection, isLoading: isLoadingProjection } = useFinancialProjection()
@@ -45,7 +46,6 @@ export function DashboardPage() {
   const { data: insights, isLoading: isLoadingInsights } = useInsights(month, year)
   const simulateMutation = useSimulateIncome()
 
-  // Loading state unificado
   if (isLoading || isLoadingCashflow || isLoadingProjection || isLoadingRecurring || isLoadingInsights) {
     return (
       <div className="space-y-4">
@@ -74,15 +74,14 @@ export function DashboardPage() {
     }
   }
 
-  // Dados do Gráfico de Pizza
-  const pieData = Array.isArray(data.expenses_by_category) ? data.expenses_by_category.map((item) => ({
+  // TIPAGENS EXPLÍCITAS AQUI
+  const pieData = Array.isArray(data.expenses_by_category) ? data.expenses_by_category.map((item: CategoryExpense) => ({
     name: item.name, total: Number(item.total), fill: item.color,
   })) : []
   const pieConfig = pieData.reduce((acc, item) => { acc[item.name] = { label: item.name, color: item.fill }; return acc }, {} as ChartConfig)
   const hasExpenses = pieData.length > 0
 
-  // Dados do Gráfico de Barras (Evolução Mensal)
-  const barData = Array.isArray(data.monthly_summary) ? data.monthly_summary.map((item) => ({
+  const barData = Array.isArray(data.monthly_summary) ? data.monthly_summary.map((item: MonthlySummary) => ({
     month: formatMonthLabel(item.month), income: Number(item.income), expense: Number(item.expense),
   })) : []
   const barConfig = {
@@ -91,7 +90,6 @@ export function DashboardPage() {
   } satisfies ChartConfig
   const hasMonths = barData.length > 0
 
-  // Dados do Fluxo de Caixa Futuro (6 meses) - COM ENTRADAS E SAÍDAS
   const cashflowData = Array.isArray(cashflow?.forecast) ? cashflow.forecast.map(item => ({
     month: formatMonthLabel(item.month), 
     income: Number(item.income),
@@ -103,15 +101,17 @@ export function DashboardPage() {
     expense: { label: "Saídas Previstas", color: "var(--expense)" },
   } satisfies ChartConfig
 
-  // Dados da Previsibilidade (12 meses) e Simulação
   const activeProjection = simulateMutation.data?.simulated_projection || projection
   const isSimulating = !!simulateMutation.data
   
   const projectionList = Array.isArray(activeProjection?.projection) ? activeProjection.projection : []
-  const projectionData = projectionList.map(item => ({
+  
+  // TIPAGEM EXPLÍCITA AQUI
+  const projectionData = projectionList.map((item: ProjectionMonth) => ({
     month: formatMonthLabel(item.month),
     balance: Number(item.projected_balance),
   }))
+  
   const projectionConfig = { balance: { label: "Saldo Projetado", color: "var(--primary)" } } satisfies ChartConfig
   const lastMonthProjection = projectionList.length > 0 ? projectionList[projectionList.length - 1].projected_balance : "0"
   const alerts = projectionList.filter(item => item.alert_message !== null)
@@ -119,8 +119,6 @@ export function DashboardPage() {
   const totalIncome = Array.isArray(data.monthly_summary) ? data.monthly_summary.reduce((acc, curr) => acc + Number(curr.income), 0) : 0
   const totalExpense = Array.isArray(data.monthly_summary) ? data.monthly_summary.reduce((acc, curr) => acc + Number(curr.expense), 0) : 0
   const forecast = data.forecast
-  
-  // Cálculo do progresso do mês para a barra visual
   const monthProgress = forecast ? Math.round((forecast.current_day / forecast.days_in_month) * 100) : 0
 
   return (
@@ -132,7 +130,8 @@ export function DashboardPage() {
       {/* MOTOR DE INSIGHTS */}
       {insights && insights.insights.length > 0 && (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {insights.insights.map((insight, idx) => (
+          {/* TIPAGEM EXPLÍCITA AQUI */}
+          {insights.insights.map((insight: InsightItem, idx: number) => (
             <Card key={idx} className={`border-l-4 ${
               insight.type === 'warning' ? 'border-l-destructive bg-destructive/5' : 
               insight.type === 'success' ? 'border-l-income bg-income/5' : 
@@ -213,8 +212,6 @@ export function DashboardPage() {
 
       {/* ASSISTENTE DE PREVISIBILIDADE */}
       <Card className="border-insight/30 shadow-sm relative overflow-hidden">
-        
-        {/* Faixa visual indicando que está em modo simulação */}
         {isSimulating && (
            <div className="bg-insight text-white text-xs font-bold px-3 py-1 absolute top-0 right-0 rounded-bl-lg flex items-center gap-2">
              <Sparkles className="h-3 w-3" /> MODO SIMULAÇÃO ATIVO
@@ -234,12 +231,10 @@ export function DashboardPage() {
               </CardDescription>
             </div>
             
-            {/* BOTÃO DE SIMULAR */}
+            {/* BOTÃO DE SIMULAR SEM O asChild */}
             <Dialog open={isSimulateOpen} onOpenChange={setIsSimulateOpen}>
-              <DialogTrigger asChild>
-                <Button variant="outline" size="sm" className="gap-2 border-insight/30 text-insight hover:bg-insight/10">
-                  Simular Renda
-                </Button>
+              <DialogTrigger className="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 border border-insight/30 text-insight hover:bg-insight/10 h-8 px-3 gap-2">
+                Simular Renda
               </DialogTrigger>
               <DialogContent>
                 <DialogHeader>
@@ -309,7 +304,8 @@ export function DashboardPage() {
                 <ShieldAlert className="h-4 w-4" /> Avisos do Assistente
               </h4>
               <ul className="list-disc pl-5 space-y-1">
-                {alerts.slice(0, 3).map((alert, idx) => (
+                {/* TIPAGEM EXPLÍCITA AQUI */}
+                {alerts.slice(0, 3).map((alert: ProjectionMonth, idx: number) => (
                   <li key={idx} className="text-sm text-destructive/90">
                     {alert.alert_message} (Saldo previsto: {formatCurrency(alert.projected_balance)})
                   </li>
