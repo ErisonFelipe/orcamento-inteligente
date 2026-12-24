@@ -3,13 +3,14 @@ import { FileUp, Loader2 } from "lucide-react"
 import { useNavigate } from "react-router-dom"
 import { toast } from "sonner"
 
+import { OpeningFields, SavedOpenings } from "@/components/imports/opening-balances"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { useCategories } from "@/hooks/use-categories"
-import { useConfirmImport, usePreviewStatement } from "@/hooks/use-imports"
+import { useConfirmImport, usePreviewStatements } from "@/hooks/use-imports"
 import { formatDate, formatTransactionAmount } from "@/lib/format"
 import { cn } from "@/lib/utils"
-import type { StatementItem, StatementPreview } from "@/types/statement"
+import type { StatementAccount, StatementItem, StatementPreview } from "@/types/statement"
 
 function noteText(item: StatementItem, isCreditCard: boolean): string | null {
   switch (item.note) {
@@ -17,6 +18,10 @@ function noteText(item: StatementItem, isCreditCard: boolean): string | null {
       return "Já importado"
     case "possible_duplicate":
       return "Parece repetido: há uma transação de mesmo valor em data próxima"
+    case "own_transfer":
+      return "Transferência entre suas contas: não é receita nem despesa"
+    case "investment":
+      return "Aplicação ou resgate: registre em Investimentos"
     case "card_payment":
       return isCreditCard
         ? "Pagamento da fatura: não é uma receita"
@@ -29,22 +34,30 @@ function noteText(item: StatementItem, isCreditCard: boolean): string | null {
 export function ImportPage() {
   const [preview, setPreview] = useState<StatementPreview | null>(null)
   const { data: categories = [] } = useCategories()
-  const previewMutation = usePreviewStatement()
+  const previewMutation = usePreviewStatements()
   const confirmMutation = useConfirmImport()
   const navigate = useNavigate()
 
   const items = preview?.items ?? []
   const selected = items.filter((item) => item.selected)
+  const accounts = new Map(preview?.accounts.map((account) => [account.id, account]))
+  const withOpening = preview?.accounts.filter((account) => account.opening) ?? []
+  const openings = withOpening.flatMap(({ id, label, opening }) =>
+    opening?.selected && opening.amount !== null
+      ? [{ account_id: id, label, amount: opening.amount, date: opening.date }]
+      : [],
+  )
 
   async function handleFile(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0]
-    // Limpa o campo para que o mesmo arquivo possa ser escolhido de novo.
+    const files = Array.from(event.target.files ?? [])
+    // Limpa o campo para que os mesmos arquivos possam ser escolhidos de novo.
     event.target.value = ""
-    if (!file) return
+    if (files.length === 0) return
     try {
-      const result = await previewMutation.mutateAsync(file)
-      if (result.items.length === 0) toast.info("O extrato não tem lançamentos.")
-      setPreview(result.items.length > 0 ? result : null)
+      const result = await previewMutation.mutateAsync(files)
+      const isEmpty = result.items.length === 0 && !result.accounts.some((account) => account.opening)
+      if (isEmpty) toast.info("Os extratos não têm lançamentos.")
+      setPreview(isEmpty ? null : result)
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Erro ao ler o extrato")
     }
@@ -58,13 +71,39 @@ export function ImportPage() {
     })
   }
 
+  /** A categoria vale para todos os lançamentos iguais, para não repetir a escolha. */
+  function updateCategory(changed: StatementItem, categoryId: number | null) {
+    if (!preview) return
+    setPreview({
+      ...preview,
+      items: preview.items.map((item) =>
+        item.description === changed.description && item.type === changed.type
+          ? { ...item, category_id: categoryId }
+          : item,
+      ),
+    })
+  }
+
+  function updateOpening(accountId: string, changes: Partial<NonNullable<StatementAccount["opening"]>>) {
+    if (!preview) return
+    setPreview({
+      ...preview,
+      accounts: preview.accounts.map((account) =>
+        account.id === accountId && account.opening
+          ? { ...account, opening: { ...account.opening, ...changes } }
+          : account,
+      ),
+    })
+  }
+
   async function handleConfirm() {
     try {
-      const result = await confirmMutation.mutateAsync(
-        selected.map(({ external_id, description, amount, type, date, category_id }) => ({
-          external_id, description, amount, type, date, category_id,
+      const result = await confirmMutation.mutateAsync({
+        items: selected.map(({ external_id, account_id, description, amount, type, date, category_id }) => ({
+          external_id, account_id, description, amount, type, date, category_id,
         })),
-      )
+        openings,
+      })
       toast.success(
         result.created === 1 ? "1 transação importada" : `${result.created} transações importadas`,
       )
@@ -80,9 +119,10 @@ export function ImportPage() {
         <CardContent>
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="max-w-xl">
-              <h2 className="font-semibold">Extrato da conta ou do cartão, em OFX</h2>
+              <h2 className="font-semibold">Extratos de contas e cartões, em OFX</h2>
               <p className="text-sm text-muted-foreground">
-                Baixe o arquivo no site ou no aplicativo do banco. Você revisa tudo antes de gravar.
+                Baixe os arquivos no site ou no aplicativo do banco e escolha todos juntos, para o app reconhecer as
+                transferências entre as suas contas. Você revisa tudo antes de gravar.
               </p>
             </div>
             <label
@@ -92,15 +132,17 @@ export function ImportPage() {
               )}
             >
               {previewMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileUp className="h-4 w-4" />}
-              {preview ? "Trocar arquivo" : "Escolher arquivo"}
+              {preview ? "Trocar arquivos" : "Escolher arquivos"}
               <input
-                type="file" accept=".ofx" className="sr-only"
+                type="file" accept=".ofx" multiple className="sr-only"
                 onChange={handleFile} disabled={previewMutation.isPending}
               />
             </label>
           </div>
         </CardContent>
       </Card>
+
+      {withOpening.length > 0 && <OpeningFields accounts={withOpening} onChange={updateOpening} />}
 
       {preview && (
         <Card>
@@ -109,14 +151,14 @@ export function ImportPage() {
               <p className="text-sm text-muted-foreground">
                 {selected.length} de {items.length} lançamentos selecionados
               </p>
-              <Button onClick={handleConfirm} disabled={selected.length === 0 || confirmMutation.isPending}>
+              <Button onClick={handleConfirm} disabled={(selected.length === 0 && openings.length === 0) || confirmMutation.isPending}>
                 {confirmMutation.isPending ? "Importando..." : `Importar ${selected.length}`}
               </Button>
             </div>
 
             <ul className="divide-y divide-border">
               {items.map((item) => {
-                const note = noteText(item, preview.is_credit_card)
+                const note = noteText(item, accounts.get(item.account_id)?.is_credit_card ?? false)
                 const locked = item.note === "already_imported"
                 return (
                   <li key={item.external_id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
@@ -128,7 +170,10 @@ export function ImportPage() {
                       />
                       <span className="min-w-0">
                         <span className="block break-words text-sm font-medium">{item.description}</span>
-                        <span className="block text-xs text-muted-foreground">{formatDate(item.date)}</span>
+                        <span className="block text-xs text-muted-foreground">
+                          {formatDate(item.date)}
+                          {accounts.size > 1 && ` · ${accounts.get(item.account_id)?.label}`}
+                        </span>
                         {note && <span className="block text-xs text-amber-700 dark:text-amber-400">{note}</span>}
                       </span>
                     </label>
@@ -136,9 +181,7 @@ export function ImportPage() {
                       aria-label={`Categoria de ${item.description}`}
                       className="h-8 w-40 rounded-md border border-input bg-background px-2 text-sm disabled:opacity-50"
                       value={item.category_id ?? ""} disabled={!item.selected}
-                      onChange={(e) => updateItem(item.external_id, {
-                        category_id: e.target.value ? Number(e.target.value) : null,
-                      })}
+                      onChange={(e) => updateCategory(item, e.target.value ? Number(e.target.value) : null)}
                     >
                       <option value="">Sem categoria</option>
                       {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -157,6 +200,8 @@ export function ImportPage() {
           </CardContent>
         </Card>
       )}
+
+      {!preview && <SavedOpenings />}
     </div>
   )
 }

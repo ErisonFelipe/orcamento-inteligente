@@ -28,7 +28,7 @@ def test_todas_as_rotas_de_dados_exigem_login(secured):
     ]
     assert len(routes) > 25
     for method, path in routes:
-        for name in ("transaction_id", "category_id", "investment_id", "item_id"):
+        for name in ("transaction_id", "category_id", "investment_id", "item_id", "account_id"):
             path = path.replace(f"{{{name}}}", "1")
         assert secured.request(method, path).status_code == 401, (method, path)
 

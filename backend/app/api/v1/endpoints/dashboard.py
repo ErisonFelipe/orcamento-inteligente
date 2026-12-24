@@ -33,7 +33,7 @@ from app.schemas.dashboard import (
     ExpenseIncreasesResponse,
     ExpenseIncrease,
 )
-from app.services.balance import total_invested, transferred_to_investments
+from app.services.balance import balance_offset, total_invested
 from app.services.projection import Entry, Projection, project
 
 router = APIRouter(prefix="/dashboard", tags=["dashboard"])
@@ -188,7 +188,7 @@ def get_annual_wealth(
 
     months_to_december = max(0, (year - today.year) * 12 + 12 - today.month)
     projection = project(
-        entries, today, months=months_to_december, invested=transferred_to_investments(db)
+        entries, today, months=months_to_december, balance_offset=balance_offset(db)
     )
     current_cash = projection.current_balance
 
@@ -199,7 +199,7 @@ def get_annual_wealth(
             (e.amount if e.type == TransactionType.INCOME else -e.amount
              for e in entries if e.date.year <= year),
             Decimal(0),
-        ) - transferred_to_investments(db, until=date(year, 12, 31))
+        ) + balance_offset(db, until=date(year, 12, 31))
     else:
         forecast = [m for m in [projection.current_month, *projection.months] if m.year == year]
         projected_income = sum((m.income for m in forecast), Decimal(0))
@@ -226,7 +226,7 @@ def get_cashflow_forecast(
     months: int = Query(6, ge=1, le=12),
 ):
     projection = project(
-        load_entries(db), today, months=months, invested=transferred_to_investments(db)
+        load_entries(db), today, months=months, balance_offset=balance_offset(db)
     )
     return CashflowForecast(
         current_balance=projection.current_balance,
@@ -252,8 +252,8 @@ def to_projection_response(projection: Projection, average_income: Decimal, aler
     )
 
 
-def current_projection_response(entries: list[Entry], today: date, invested: Decimal) -> ProjectionResponse:
-    projection = project(entries, today, invested=invested)
+def current_projection_response(entries: list[Entry], today: date, offset: Decimal) -> ProjectionResponse:
+    projection = project(entries, today, balance_offset=offset)
     return to_projection_response(
         projection, projection.average_income,
         "Atenção: Projeção de saldo negativo em {month}. Reveja seus gastos.",
@@ -262,7 +262,7 @@ def current_projection_response(entries: list[Entry], today: date, invested: Dec
 
 @router.get("/projection", response_model=ProjectionResponse)
 def get_12_month_projection(db: Annotated[Session, Depends(get_db)], today: Today):
-    return current_projection_response(load_entries(db), today, transferred_to_investments(db))
+    return current_projection_response(load_entries(db), today, balance_offset(db))
 
 
 @router.get("/recurring-expenses", response_model=RecurringExpensesResponse)
@@ -419,11 +419,11 @@ def simulate_income(
     today: Today,
 ):
     entries = load_entries(db)
-    invested = transferred_to_investments(db)
-    simulated = project(entries, today, simulated_income=payload.simulated_income, invested=invested)
+    offset = balance_offset(db)
+    simulated = project(entries, today, simulated_income=payload.simulated_income, balance_offset=offset)
 
     return IncomeSimulationResponse(
-        current_projection=current_projection_response(entries, today, invested),
+        current_projection=current_projection_response(entries, today, offset),
         simulated_projection=to_projection_response(
             simulated, payload.simulated_income,
             "Alerta: Saldo negativo em {month} com esta renda.",

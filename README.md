@@ -50,7 +50,9 @@ O **Orçamento Inteligente** vai além de um simples caderno de gastos. Ele foi 
   - **Recorrência:** Criar o salário do ano inteiro em um clique.
   - **Parcelamento:** Dividir despesas mensalmente de forma automática e precisa.
 - **Importação de extrato (OFX):**
-  - Lê extratos de conta e de cartão, com revisão antes de gravar.
+  - Lê vários extratos de conta e de cartão de uma vez, com revisão antes de gravar.
+  - Calcula o saldo inicial de cada conta pelo saldo que o banco informa. Ele entra no saldo, mas não conta como receita.
+  - Desmarca transferências entre contas próprias, aplicações e resgates.
   - Não repete o que já foi importado e avisa sobre o que parece já ter sido digitado.
 - **Orçamento por categoria:**
   - Limite mensal por categoria, com alerta antes de estourar (pela previsão do mês).
@@ -118,6 +120,9 @@ orcamento-inteligente/
 ### Tabela `imported_transactions`
 - `external_id` (PK, identifica o lançamento no extrato), `transaction_id` (FK, ON DELETE CASCADE), `created_at`
 
+### Tabela `account_openings`
+- `account_id` (PK, identifica a conta no extrato), `label`, `amount` (Numeric 12,2), `date`
+
 ### Tabela `balance_items`
 - `id` (PK), `kind` (asset/liability), `name`, `value` e `monthly_flow` (Numeric 12,2), `created_at`, `updated_at`
 
@@ -142,7 +147,8 @@ orcamento-inteligente/
 | `POST` | `/api/v1/transactions/bulk` | **Cria múltiplas transações (parcelas/recorrência)** |
 | `POST` | `/api/v1/transactions/predict-category` | **Sugere categoria via IA** |
 | `GET` | `/api/v1/categories` | Lista categorias |
-| `POST` | `/api/v1/imports/ofx/preview` | **Lê um extrato OFX sem gravar** |
+| `POST` | `/api/v1/imports/preview` | **Lê extratos OFX sem gravar** |
+| `GET` `DELETE` | `/api/v1/imports/openings` | Lista e exclui saldos iniciais |
 | `POST` | `/api/v1/imports` | Grava os lançamentos escolhidos |
 | `GET` | `/api/v1/balance` | **Balanço patrimonial e veredito** |
 | `POST` `PUT` `DELETE` | `/api/v1/balance/items` | Cadastra, altera e exclui bens e dívidas |
