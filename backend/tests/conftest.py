@@ -39,6 +39,7 @@ def db():
     @event.listens_for(engine, "connect")
     def add_to_char(connection, _):
         # O SQLite não tem to_char; o app só usa o formato 'YYYY-MM'.
+        connection.execute("PRAGMA foreign_keys = ON")
         connection.create_function("to_char", 2, lambda value, _format: value[:7])
 
     Base.metadata.create_all(engine)

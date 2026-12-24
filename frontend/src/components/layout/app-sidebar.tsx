@@ -1,6 +1,7 @@
 import {
   ArrowLeftRight,
   LayoutDashboard,
+  FileUp,
   FlaskConical,
   Settings,
   Target,
@@ -22,6 +23,7 @@ type NavItem = {
 
 const navItems: NavItem[] = [
   { label: "Transações", to: "/transactions", icon: ArrowLeftRight },
+  { label: "Importar extrato", to: "/import", icon: FileUp },
   { label: "Calendário", to: "/calendar", icon: CalendarDays },
   { label: "Investimentos", to: "/investments", icon: TrendingUp },
   { label: "Patrimônio", to: "/wealth", icon: Landmark },

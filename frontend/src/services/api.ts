@@ -26,6 +26,7 @@ import type {
 } from "@/types/dashboard"
 import type { BudgetOverview } from "@/types/budget"
 import type { CutSuggestion, SimulationRequest, SimulationResponse } from "@/types/simulation"
+import type { ImportItem, ImportResult, StatementPreview } from "@/types/statement"
 import type { InvestmentCreate, InvestmentListResult, InvestmentRead, InvestmentUpdate, InvestmentBulkCreate } from "@/types/investment"
 
 const API_BASE_URL = "/api/v1"
@@ -251,6 +252,20 @@ export const simulationsApi = {
 
   async getSuggestions(): Promise<CutSuggestion[]> {
     const response = await api.get<CutSuggestion[]>("/simulations/suggestions")
+    return response.data
+  },
+}
+
+export const importsApi = {
+  async previewOfx(file: File): Promise<StatementPreview> {
+    const response = await api.post<StatementPreview>("/imports/ofx/preview", file, {
+      headers: { "Content-Type": "application/octet-stream" },
+    })
+    return response.data
+  },
+
+  async confirm(items: ImportItem[]): Promise<ImportResult> {
+    const response = await api.post<ImportResult>("/imports", { items })
     return response.data
   },
 }
