@@ -62,6 +62,10 @@ O **Orçamento Inteligente** vai além de um simples caderno de gastos. Ele foi 
   - Gestão de ativos (Ações, Renda Fixa, etc.).
   - **Rateio de Aportes:** Distribuição do valor transferido entre ativos e cálculo automático do "Caixa da Corretora" (sobra).
   - Painel Anual de Patrimônio Líquido.
+- **Balanço patrimonial ("estou rico?"):**
+  - Ativo menos passivo. Saldo, investimentos e parcelas a vencer entram sozinhos; bens e outras dívidas são cadastrados.
+  - Cada bem ou dívida informa quanto põe ou tira do bolso por mês.
+  - Veredito: rico é quem tem patrimônio líquido de 25 anos das despesas médias atuais.
 - **Dashboard e IA:**
   - Gráficos de evolução mensal e despesas por categoria.
   - Previsão de saldo para o fim do mês com base no ritmo de gastos.
@@ -113,6 +117,9 @@ orcamento-inteligente/
 ### Tabela `imported_transactions`
 - `external_id` (PK, identifica o lançamento no extrato), `transaction_id` (FK, ON DELETE CASCADE), `created_at`
 
+### Tabela `balance_items`
+- `id` (PK), `kind` (asset/liability), `name`, `value` e `monthly_flow` (Numeric 12,2), `created_at`, `updated_at`
+
 ### Tabela `budgets`
 - `category_id` (PK e FK, ON DELETE CASCADE), `monthly_limit` (Numeric 12,2), `created_at`, `updated_at`
 
@@ -133,6 +140,8 @@ orcamento-inteligente/
 | `GET` | `/api/v1/categories` | Lista categorias |
 | `POST` | `/api/v1/imports/ofx/preview` | **Lê um extrato OFX sem gravar** |
 | `POST` | `/api/v1/imports` | Grava os lançamentos escolhidos |
+| `GET` | `/api/v1/balance` | **Balanço patrimonial e veredito** |
+| `POST` `PUT` `DELETE` | `/api/v1/balance/items` | Cadastra, altera e exclui bens e dívidas |
 | `GET` | `/api/v1/budgets` | **Situação do orçamento no mês** |
 | `PUT` | `/api/v1/budgets/{category_id}` | Define o limite mensal de uma categoria |
 | `DELETE` | `/api/v1/budgets/{category_id}` | Remove o limite |

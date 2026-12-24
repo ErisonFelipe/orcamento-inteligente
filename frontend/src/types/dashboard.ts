@@ -37,7 +37,6 @@ export interface AnnualWealthSummary {
   current_cash: string;
   projected_cash: string;
   total_invested: string;
-  net_worth: string;
   projected_annual_income: string;
   projected_annual_expense: string;
   projected_annual_savings: string;

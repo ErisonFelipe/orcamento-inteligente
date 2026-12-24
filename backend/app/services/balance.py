@@ -1,0 +1,81 @@
+"""
+Balanço patrimonial: Ativo - Passivo = Patrimônio líquido.
+
+Receita e despesa explicam a variação: o resultado do mês (receita - despesa)
+é quanto o patrimônio cresce ou encolhe.
+"""
+
+from datetime import date
+from decimal import Decimal
+
+from sqlalchemy import case, func, select
+from sqlalchemy.orm import Session
+
+from app.models import BalanceItem, Investment
+from app.schemas.balance import BalanceLine, BalanceSheet, Verdict
+from app.services.projection import ZERO, Entry, project
+
+# Patrimônio de 25 anos de despesas é a referência usual de independência
+# financeira: equivale a retirar 4% dele por ano.
+RICH_MONTHS = 25 * 12
+COMFORTABLE_MONTHS = 5 * 12
+BUILDING_MONTHS = 6
+
+
+def total_invested(db: Session) -> Decimal:
+    current = case(
+        (Investment.current_value.isnot(None), Investment.current_value), else_=Investment.amount
+    )
+    return Decimal(db.scalar(select(func.sum(current))) or 0)
+
+
+def judge(net_worth: Decimal, monthly_expense: Decimal) -> Verdict:
+    target = monthly_expense * RICH_MONTHS if monthly_expense > 0 else None
+    months = (net_worth / monthly_expense).quantize(Decimal("0.1")) if monthly_expense > 0 else None
+
+    if net_worth < 0:
+        level = "negative"
+    elif target is None:
+        level = "unknown"
+    elif net_worth >= target:
+        level = "rich"
+    elif net_worth >= monthly_expense * COMFORTABLE_MONTHS:
+        level = "comfortable"
+    elif net_worth >= monthly_expense * BUILDING_MONTHS:
+        level = "building"
+    else:
+        level = "starting"
+    return Verdict(level=level, months_covered=months, target=target)
+
+
+def get_balance(db: Session, entries: list[Entry], today: date) -> BalanceSheet:
+    projection = project(entries, today, months=0)
+    cash = projection.current_balance
+    invested = total_invested(db)
+    # Compra parcelada é dívida assumida: as parcelas a vencer são passivo.
+    installments = sum((e.amount for e in entries if e.is_installment and e.date > today), ZERO)
+
+    def automatic(name: str, value: Decimal) -> list[BalanceLine]:
+        return [BalanceLine(id=None, name=name, value=value, monthly_flow=ZERO)] if value > 0 else []
+
+    assets = automatic("Saldo em conta", cash) + automatic("Investimentos", invested)
+    liabilities = automatic("Saldo negativo em conta", -cash) + automatic("Parcelas a vencer", installments)
+
+    items = list(db.scalars(select(BalanceItem).order_by(BalanceItem.value.desc(), BalanceItem.id)))
+    for item in items:
+        line = BalanceLine(id=item.id, name=item.name, value=item.value, monthly_flow=item.monthly_flow)
+        (assets if item.kind == "asset" else liabilities).append(line)
+
+    total_assets = sum((line.value for line in assets), ZERO)
+    total_liabilities = sum((line.value for line in liabilities), ZERO)
+    net_worth = total_assets - total_liabilities
+
+    return BalanceSheet(
+        assets=assets, liabilities=liabilities,
+        total_assets=total_assets, total_liabilities=total_liabilities, net_worth=net_worth,
+        monthly_income=projection.average_income, monthly_expense=projection.average_expense,
+        monthly_result=projection.average_income - projection.average_expense,
+        positive_flow=sum((i.monthly_flow for i in items if i.monthly_flow > 0), ZERO),
+        negative_flow=-sum((i.monthly_flow for i in items if i.monthly_flow < 0), ZERO),
+        verdict=judge(net_worth, projection.average_expense),
+    )

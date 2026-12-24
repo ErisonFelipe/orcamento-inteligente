@@ -14,7 +14,6 @@ from sqlalchemy.orm import Session
 from app.db.session import get_db
 from app.models.category import Category
 from app.models.transaction import Transaction, TransactionType
-from app.models.investment import Investment
 from app.schemas.dashboard import (
     CategoryExpense, 
     DashboardSummary, 
@@ -34,6 +33,7 @@ from app.schemas.dashboard import (
     ExpenseIncreasesResponse,
     ExpenseIncrease,
 )
+from app.services.balance import total_invested
 from app.services.projection import Entry, Projection, project
 
 router = APIRouter(prefix="/dashboard", tags=["dashboard"])
@@ -111,11 +111,6 @@ def get_dashboard_summary(
         ) for row in expenses_result
     ]
 
-    total_invested_stmt = select(
-        func.sum(case((Investment.current_value.isnot(None), Investment.current_value), else_=Investment.amount))
-    )
-    total_invested = db.scalar(total_invested_stmt) or Decimal(0)
-
     stmt_monthly = (
         select(
             func.sum(case((Transaction.type == TransactionType.INCOME, Transaction.amount), else_=0)).label("income"),
@@ -174,7 +169,7 @@ def get_dashboard_summary(
     return DashboardSummary(
         expenses_by_category=expenses_by_category, monthly_summary=monthly_summary,
         month_income=month_income, month_expense=month_expense,
-        forecast=forecast, total_invested=total_invested
+        forecast=forecast, total_invested=total_invested(db)
     )
 
 
@@ -214,13 +209,10 @@ def get_annual_wealth(
             projected_income += sum((e.amount for e in closed if e.type == TransactionType.INCOME), Decimal(0))
             projected_expense += sum((e.amount for e in closed if e.type == TransactionType.EXPENSE), Decimal(0))
 
-    stmt_investments = select(func.sum(case((Investment.current_value.isnot(None), Investment.current_value), else_=Investment.amount)))
-    total_invested = Decimal(db.scalar(stmt_investments) or 0)
-
     return AnnualWealthSummary(
         year=year, total_income=total_income, total_expense=total_expense,
-        current_cash=current_cash, projected_cash=projected_cash, total_invested=total_invested,
-        net_worth=current_cash + total_invested, projected_annual_income=projected_income,
+        current_cash=current_cash, projected_cash=projected_cash, total_invested=total_invested(db),
+        projected_annual_income=projected_income,
         projected_annual_expense=projected_expense, projected_annual_savings=projected_income - projected_expense
     )
 

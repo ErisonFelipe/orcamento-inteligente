@@ -35,6 +35,10 @@ const PAGES: Record<string, PageInfo> = {
     title: "Investimentos", 
     subtitle: "Seus aportes e patrimônio" 
   },
+  "/wealth": {
+    title: "Patrimônio",
+    subtitle: "Seu balanço: o que você tem, menos o que deve",
+  },
   "/dashboard": {
     title: "Dashboard",
     subtitle: "Visão geral das suas finanças",
