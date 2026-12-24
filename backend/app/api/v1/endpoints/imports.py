@@ -9,27 +9,45 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.api.v1.endpoints.dashboard import Today
 from app.db.session import get_db
 from app.models import AccountOpening
-from app.schemas.statement import ImportRequest, ImportResult, Opening, PreviewRequest, StatementPreview
-from app.services import ofx, statement_import
+from app.schemas.statement import (
+    ImportRequest, ImportResult, Opening, PdfLayout, PreviewRequest, StatementFile, StatementPreview,
+)
+from app.services import ofx, pdf_statement, statement_import
 
 router = APIRouter(prefix="/imports", tags=["imports"])
 
-MAX_FILE_SIZE = 1024 * 1024
+MAX_FILE_SIZE = 5 * 1024 * 1024
+PDF_SIGNATURE = b"%PDF-"
 
 
-@router.post("/preview", response_model=StatementPreview, summary="Ler extratos OFX sem gravar")
-def preview_statements(payload: PreviewRequest, db: Annotated[Session, Depends(get_db)]):
+@router.post("/preview", response_model=StatementPreview, summary="Ler extratos em OFX ou PDF sem gravar")
+def preview_statements(payload: PreviewRequest, db: Annotated[Session, Depends(get_db)], today: Today):
     statements = []
     for file in payload.files:
         if len(file.content) > MAX_FILE_SIZE:
-            raise HTTPException(status_code=413, detail=f"{file.name}: passa de 1 MB. Exporte um período menor.")
+            raise HTTPException(status_code=413, detail=f"{file.name}: passa de 5 MB. Exporte um período menor.")
         try:
-            statements += ofx.parse(file.content)
-        except ofx.InvalidOfxError as error:
+            if PDF_SIGNATURE in file.content[:1024]:
+                statements.append(pdf_statement.parse(file.content, file.name, today))
+            else:
+                statements += ofx.parse(file.content)
+        except ofx.InvalidStatementError as error:
             raise HTTPException(status_code=400, detail=f"{file.name}: {error}")
     return statement_import.preview(db, statements)
+
+
+@router.post("/pdf-layout", response_model=PdfLayout, summary="Desenho de um PDF, sem os dados")
+def get_pdf_layout(payload: StatementFile):
+    """Serve para ajustar a leitura de um banco sem que ninguém veja o extrato."""
+    if len(payload.content) > MAX_FILE_SIZE:
+        raise HTTPException(status_code=413, detail="O arquivo passa de 5 MB.")
+    try:
+        return PdfLayout(layout=pdf_statement.anonymous_layout(payload.content))
+    except ofx.InvalidStatementError as error:
+        raise HTTPException(status_code=400, detail=str(error))
 
 
 @router.post(

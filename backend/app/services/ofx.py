@@ -21,7 +21,7 @@ STATEMENT = re.compile(r"<(CC)?STMTRS>(.*?)(?=<(?:CC)?STMTRS>|\Z)", re.S | re.I)
 MAX_AMOUNT = Decimal("9999999999.99")
 
 
-class InvalidOfxError(ValueError):
+class InvalidStatementError(ValueError):
     pass
 
 
@@ -45,6 +45,10 @@ class Statement:
     # Saldo informado pelo banco e a data dele, quando existem.
     balance: Decimal | None
     balance_date: date | None
+    # Só para PDF: lançamentos em que não deu para saber se o dinheiro entrou
+    # ou saiu, e se a soma chega ao saldo do banco (None sem saldo para comparar).
+    unclear: frozenset[str] = frozenset()
+    matches_balance: bool | None = True
 
 
 def _decode(content: bytes) -> str:
@@ -67,9 +71,9 @@ def _amount(raw: str) -> Decimal:
     try:
         amount = Decimal(raw)
     except InvalidOperation:
-        raise InvalidOfxError(f"Valor inválido no extrato: {raw!r}.")
+        raise InvalidStatementError(f"Valor inválido no extrato: {raw!r}.")
     if not amount.is_finite() or abs(amount) > MAX_AMOUNT:
-        raise InvalidOfxError(f"Valor inválido no extrato: {raw!r}.")
+        raise InvalidStatementError(f"Valor inválido no extrato: {raw!r}.")
     return amount.quantize(Decimal("0.01"))
 
 
@@ -77,7 +81,7 @@ def _date(raw: str) -> date:
     try:
         return date(int(raw[:4]), int(raw[4:6]), int(raw[6:8]))
     except ValueError:
-        raise InvalidOfxError(f"Data inválida no extrato: {raw!r}.")
+        raise InvalidStatementError(f"Data inválida no extrato: {raw!r}.")
 
 
 def _description(block: str) -> str:
@@ -102,7 +106,7 @@ def _balance(text: str) -> tuple[Decimal | None, date | None]:
         return None, None
     try:
         return _amount(_field(match[1], "BALAMT")), _date(_field(match[1], "DTASOF"))
-    except InvalidOfxError:
+    except InvalidStatementError:
         return None, None
 
 
@@ -132,7 +136,7 @@ def _entries(text: str, account: str) -> list[StatementEntry]:
 def parse(content: bytes) -> list[Statement]:
     text = _decode(content)
     if "<OFX>" not in text.upper():
-        raise InvalidOfxError("O arquivo não é um extrato OFX.")
+        raise InvalidStatementError("O arquivo não é um extrato em OFX ou PDF.")
 
     bank = _field(text, "ORG")
     statements = []

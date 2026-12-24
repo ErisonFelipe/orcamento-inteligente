@@ -49,8 +49,10 @@ O **Orçamento Inteligente** vai além de um simples caderno de gastos. Ele foi 
   - Cálculo matemático direto no campo de valor (ex: `1600 * 2`).
   - **Recorrência:** Criar o salário do ano inteiro em um clique.
   - **Parcelamento:** Dividir despesas mensalmente de forma automática e precisa.
-- **Importação de extrato (OFX):**
+- **Importação de extrato (OFX e PDF):**
   - Lê vários extratos de conta e de cartão de uma vez, com revisão antes de gravar.
+  - Aceita OFX e, para contas, também PDF. No PDF, confere se a soma dos lançamentos chega ao saldo do banco.
+  - Se um PDF não for lido, gera um modelo do desenho dele, sem os dados, para ajustar a leitura.
   - Calcula o saldo inicial de cada conta pelo saldo que o banco informa. Ele entra no saldo, mas não conta como receita.
   - Desmarca transferências entre contas próprias, aplicações e resgates.
   - Não repete o que já foi importado e avisa sobre o que parece já ter sido digitado.
@@ -147,7 +149,8 @@ orcamento-inteligente/
 | `POST` | `/api/v1/transactions/bulk` | **Cria múltiplas transações (parcelas/recorrência)** |
 | `POST` | `/api/v1/transactions/predict-category` | **Sugere categoria via IA** |
 | `GET` | `/api/v1/categories` | Lista categorias |
-| `POST` | `/api/v1/imports/preview` | **Lê extratos OFX sem gravar** |
+| `POST` | `/api/v1/imports/preview` | **Lê extratos em OFX ou PDF sem gravar** |
+| `POST` | `/api/v1/imports/pdf-layout` | Mostra o desenho de um PDF, sem os dados |
 | `GET` `DELETE` | `/api/v1/imports/openings` | Lista e exclui saldos iniciais |
 | `POST` | `/api/v1/imports` | Grava os lançamentos escolhidos |
 | `GET` | `/api/v1/balance` | **Balanço patrimonial e veredito** |

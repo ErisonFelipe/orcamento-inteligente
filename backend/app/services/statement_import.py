@@ -81,8 +81,15 @@ def _merge_by_account(statements: list[Statement]) -> list[Statement]:
         merged.append(Statement(
             account_id=latest.account_id, label=latest.label, is_credit_card=latest.is_credit_card,
             entries=list(entries.values()), balance=latest.balance, balance_date=latest.balance_date,
+            unclear=frozenset().union(*(p.unclear for p in parts)),
+            matches_balance=_all_match(parts),
         ))
     return merged
+
+
+def _all_match(parts: list[Statement]) -> bool | None:
+    results = {p.matches_balance for p in parts}
+    return False if False in results else None if None in results else True
 
 
 def _signed_total(entries: Iterable) -> Decimal:
@@ -110,7 +117,8 @@ def _suggest_opening(db: Session, statement: Statement) -> OpeningSuggestion | N
     has_older = not db.scalar(select(exists().where(AccountOpening.account_id.isnot(None)))) and db.scalar(
         select(exists().where(Transaction.date <= day))
     )
-    return OpeningSuggestion(amount=amount, date=day, selected=amount is not None and not has_older)
+    selected = amount is not None and not has_older and statement.matches_balance is not False
+    return OpeningSuggestion(amount=amount, date=day, selected=selected)
 
 
 def _own_transfers(statements: list[Statement], ignored: set[str]) -> set[str]:
@@ -140,7 +148,8 @@ def preview(db: Session, statements: list[Statement]) -> StatementPreview:
     statements = _merge_by_account(statements)
     accounts = [
         StatementAccount(
-            id=s.account_id, label=s.label, is_credit_card=s.is_credit_card, opening=_suggest_opening(db, s),
+            id=s.account_id, label=s.label, is_credit_card=s.is_credit_card,
+            matches_balance=s.matches_balance, opening=_suggest_opening(db, s),
         ) for s in statements
     ]
     entries = [e for s in statements for e in s.entries]
@@ -159,6 +168,9 @@ def preview(db: Session, statements: list[Statement]) -> StatementPreview:
             # Cada transação digitada só justifica um lançamento do extrato.
             manual.remove(min(candidates, key=lambda t: abs(t.date - entry.date)))
             notes[entry.external_id] = "possible_duplicate"
+    for statement in statements:
+        for external_id in statement.unclear:
+            notes.setdefault(external_id, "unclear_sign")
     notes |= dict.fromkeys(_own_transfers(statements, set(notes)), "own_transfer")
 
     find_category = _category_finder(db)

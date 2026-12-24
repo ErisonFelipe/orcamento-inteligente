@@ -297,6 +297,12 @@ export const importsApi = {
     return response.data
   },
 
+  async pdfLayout(file: File): Promise<string> {
+    const payload = { name: file.name, content: await readAsBase64(file) }
+    const response = await api.post<{ layout: string }>("/imports/pdf-layout", payload)
+    return response.data.layout
+  },
+
   async confirm(items: ImportItem[], openings: Opening[]): Promise<ImportResult> {
     const response = await api.post<ImportResult>("/imports", { items, openings })
     return response.data

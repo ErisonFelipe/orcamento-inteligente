@@ -163,7 +163,7 @@ def test_arquivo_invalido(client, content):
 
 
 def test_arquivo_grande_demais(client):
-    response = send(client, b"x" * (1024 * 1024 + 1))
+    response = send(client, b"x" * (5 * 1024 * 1024 + 1))
     assert response.status_code == 413
 
 
