@@ -86,6 +86,8 @@ class Projection:
     current_balance: Decimal
     average_income: Decimal
     average_expense: Decimal
+    # Parte da média que é conta mensal ou parcela, difícil de cortar.
+    fixed_expense: Decimal
     # Mês atual inteiro: realizado + lançado + o que ainda é esperado.
     current_month: MonthForecast
     # Meses seguintes ao atual.
@@ -101,14 +103,14 @@ def _total(entries: Iterable[Entry], type_: TransactionType) -> Decimal:
 
 
 def _build_habits(
-    past: list[Entry], today: date
-) -> tuple[dict[tuple[TransactionType, str], Habit], Decimal, Decimal]:
-    """Devolve os hábitos e as médias mensais totais de receita e despesa."""
+    past: list[Entry], today: date, history_start: date | None
+) -> tuple[dict[tuple[TransactionType, str], Habit], Decimal, Decimal, Decimal]:
+    """Devolve os hábitos e as médias mensais: receita, despesa e despesa fixa."""
     if not past:
-        return {}, ZERO, ZERO
+        return {}, ZERO, ZERO, ZERO
 
     current = _month_index(today)
-    first = min(_month_index(e.date) for e in past)
+    first = _month_index(history_start or min(e.date for e in past))
     start = max(first, current - HISTORY_MONTHS)
 
     # Sem nenhum mês completo no histórico, o mês atual é tudo o que temos.
@@ -145,7 +147,16 @@ def _build_habits(
             per_month = total / n_months
         habits[key] = Habit(per_month=per_month, once_a_month=once_a_month)
 
-    return habits, _total(window, INCOME) / n_months, _total(window, EXPENSE) / n_months
+    installments = _total((e for e in window if e.is_installment), EXPENSE) / n_months
+    fixed = installments + sum(
+        (h.per_month for key, h in habits.items() if key[0] == EXPENSE and h.once_a_month), ZERO
+    )
+    return (
+        habits,
+        _total(window, INCOME) / n_months,
+        _total(window, EXPENSE) / n_months,
+        fixed,
+    )
 
 
 def _expected_beyond_records(
@@ -186,6 +197,7 @@ def project(
     today: date,
     months: int = 12,
     simulated_income: Decimal | None = None,
+    history_start: date | None = None,
 ) -> Projection:
     """
     Projeta o mês atual e os `months` seguintes.
@@ -193,6 +205,9 @@ def project(
     Com `simulated_income`, esse valor substitui toda a renda habitual ou
     recorrente a partir do próximo mês. Receitas avulsas já lançadas (uma
     restituição, por exemplo) continuam valendo.
+
+    `history_start` informa desde quando há registros, para quando `entries` é
+    só uma parte deles (uma categoria, por exemplo).
     """
     entries = list(entries)
     past = [e for e in entries if e.date <= today]
@@ -200,7 +215,9 @@ def project(
     for entry in entries:
         by_month[_month_index(entry.date)].append(entry)
 
-    habits, average_income, average_expense = _build_habits(past, today)
+    habits, average_income, average_expense, fixed_expense = _build_habits(
+        past, today, history_start
+    )
     current_balance = _total(past, INCOME) - _total(past, EXPENSE)
 
     # --- Mês atual ---
@@ -259,6 +276,7 @@ def project(
         current_balance=current_balance,
         average_income=average_income.quantize(CENT),
         average_expense=average_expense.quantize(CENT),
+        fixed_expense=fixed_expense.quantize(CENT),
         current_month=current_month,
         months=result,
     )

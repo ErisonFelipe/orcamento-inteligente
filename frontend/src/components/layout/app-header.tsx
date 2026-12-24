@@ -35,6 +35,10 @@ const PAGES: Record<string, PageInfo> = {
     title: "Dashboard",
     subtitle: "Visão geral das suas finanças",
   },
+  "/budgets": {
+    title: "Orçamento",
+    subtitle: "Limites mensais por categoria",
+  },
   "/categories": {
     title: "Categorias",
     subtitle: "Organize seus gastos por categoria",
