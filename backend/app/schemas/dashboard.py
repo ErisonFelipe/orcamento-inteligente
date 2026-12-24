@@ -45,7 +45,6 @@ class AnnualWealthSummary(BaseModel):
     current_cash: Decimal
     projected_cash: Decimal
     total_invested: Decimal
-    net_worth: Decimal
     projected_annual_income: Decimal
     projected_annual_expense: Decimal
     projected_annual_savings: Decimal

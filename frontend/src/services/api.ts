@@ -27,6 +27,7 @@ import type {
 import type { BudgetOverview } from "@/types/budget"
 import type { CutSuggestion, SimulationRequest, SimulationResponse } from "@/types/simulation"
 import type { ImportItem, ImportResult, StatementPreview } from "@/types/statement"
+import type { BalanceItemWrite, BalanceSheet } from "@/types/balance"
 import type { InvestmentCreate, InvestmentListResult, InvestmentRead, InvestmentUpdate, InvestmentBulkCreate } from "@/types/investment"
 
 const API_BASE_URL = "/api/v1"
@@ -289,6 +290,25 @@ export const importsApi = {
   async confirm(items: ImportItem[]): Promise<ImportResult> {
     const response = await api.post<ImportResult>("/imports", { items })
     return response.data
+  },
+}
+
+export const balanceApi = {
+  async get(): Promise<BalanceSheet> {
+    const response = await api.get<BalanceSheet>("/balance")
+    return response.data
+  },
+
+  async createItem(payload: BalanceItemWrite): Promise<void> {
+    await api.post("/balance/items", payload)
+  },
+
+  async updateItem(id: number, payload: BalanceItemWrite): Promise<void> {
+    await api.put(`/balance/items/${id}`, payload)
+  },
+
+  async deleteItem(id: number): Promise<void> {
+    await api.delete(`/balance/items/${id}`)
   },
 }
 

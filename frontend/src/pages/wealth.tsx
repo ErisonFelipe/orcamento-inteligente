@@ -1,6 +1,7 @@
 import { useState } from "react"
-import { Landmark, ArrowUpRight, ArrowDownRight, PiggyBank, Target, CalendarDays, TrendingUp } from "lucide-react"
+import { ArrowUpRight, ArrowDownRight, PiggyBank, Target, CalendarDays, TrendingUp } from "lucide-react"
 
+import { BalanceSheet } from "@/components/balance/balance-sheet"
 import { useWealthSummary } from "@/hooks/use-dashboard"
 import { formatCurrency } from "@/lib/format"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -8,6 +9,15 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton"
 
 export function WealthPage() {
+  return (
+    <div className="space-y-10">
+      <BalanceSheet />
+      <AnnualView />
+    </div>
+  )
+}
+
+function AnnualView() {
   const currentYear = new Date().getFullYear()
   const [year, setYear] = useState(currentYear)
 
@@ -39,7 +49,7 @@ export function WealthPage() {
       {/* Cabeçalho com Seletor de Ano */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-lg font-semibold">Visão Anual e Patrimônio</h2>
+          <h2 className="text-lg font-semibold">Visão anual</h2>
           <p className="text-sm text-muted-foreground">Acompanhe sua evolução e projeções.</p>
         </div>
         <div className="flex items-center gap-2">
@@ -54,24 +64,6 @@ export function WealthPage() {
           </Select>
         </div>
       </div>
-
-      {/* PATRIMÔNIO LÍQUIDO (Sempre HOJE) */}
-      <Card className="bg-primary/5 border-primary/20">
-        <CardHeader className="pb-2">
-          <CardTitle className="text-sm font-medium text-primary flex items-center gap-2">
-            <Landmark className="h-4 w-4" />
-            Patrimônio Líquido Hoje
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p className="text-4xl font-bold tracking-tight text-primary">
-            {formatCurrency(data.net_worth)}
-          </p>
-          <p className="text-xs text-muted-foreground mt-1">
-            Saldo em conta hoje + Investimentos
-          </p>
-        </CardContent>
-      </Card>
 
       {/* GRID DE TOTAIS REAIS */}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">

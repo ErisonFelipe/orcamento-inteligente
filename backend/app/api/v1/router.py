@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends
 
 from app.api.v1.endpoints import (
-    auth, budgets, categories, dashboard, imports, investments, simulations, transactions,
+    auth, balance, budgets, categories, dashboard, imports, investments, simulations, transactions,
 )
 from app.core.security import require_session
 
@@ -14,6 +14,7 @@ protected_router.include_router(investments.router)
 protected_router.include_router(budgets.router)
 protected_router.include_router(simulations.router)
 protected_router.include_router(imports.router)
+protected_router.include_router(balance.router)
 
 api_router = APIRouter()
 api_router.include_router(auth.router)
