@@ -84,6 +84,11 @@ class TransactionCategorizer:
                 return None
 
         try:
+            # Sem nenhuma palavra conhecida, o modelo devolveria sempre a mesma
+            # categoria, que é um chute. Melhor não sugerir nada.
+            if self.model.named_steps["tfidf"].transform([text]).nnz == 0:
+                return None
+
             # O predict espera uma lista de strings, mesmo que seja só uma
             prediction = self.model.predict([text])
             return int(prediction[0])

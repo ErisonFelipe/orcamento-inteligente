@@ -49,6 +49,9 @@ O **Orçamento Inteligente** vai além de um simples caderno de gastos. Ele foi 
   - Cálculo matemático direto no campo de valor (ex: `1600 * 2`).
   - **Recorrência:** Criar o salário do ano inteiro em um clique.
   - **Parcelamento:** Dividir despesas mensalmente de forma automática e precisa.
+- **Importação de extrato (OFX):**
+  - Lê extratos de conta e de cartão, com revisão antes de gravar.
+  - Não repete o que já foi importado e avisa sobre o que parece já ter sido digitado.
 - **Orçamento por categoria:**
   - Limite mensal por categoria, com alerta antes de estourar (pela previsão do mês).
   - Sugestão de limite a partir da média de gastos, com corte só na parte variável.
@@ -107,6 +110,9 @@ orcamento-inteligente/
 - `id` (PK), `description`, `amount` (Numeric 12,2), `type` (Enum: income/expense)
 - `category_id` (FK, ON DELETE SET NULL), `date`, `created_at`, `updated_at`
 
+### Tabela `imported_transactions`
+- `external_id` (PK, identifica o lançamento no extrato), `transaction_id` (FK, ON DELETE CASCADE), `created_at`
+
 ### Tabela `budgets`
 - `category_id` (PK e FK, ON DELETE CASCADE), `monthly_limit` (Numeric 12,2), `created_at`, `updated_at`
 
@@ -125,6 +131,8 @@ orcamento-inteligente/
 | `POST` | `/api/v1/transactions/bulk` | **Cria múltiplas transações (parcelas/recorrência)** |
 | `POST` | `/api/v1/transactions/predict-category` | **Sugere categoria via IA** |
 | `GET` | `/api/v1/categories` | Lista categorias |
+| `POST` | `/api/v1/imports/ofx/preview` | **Lê um extrato OFX sem gravar** |
+| `POST` | `/api/v1/imports` | Grava os lançamentos escolhidos |
 | `GET` | `/api/v1/budgets` | **Situação do orçamento no mês** |
 | `PUT` | `/api/v1/budgets/{category_id}` | Define o limite mensal de uma categoria |
 | `DELETE` | `/api/v1/budgets/{category_id}` | Remove o limite |

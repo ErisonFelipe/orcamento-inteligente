@@ -9,6 +9,7 @@ import { InvestmentsPage } from "@/pages/investments"
 import { WealthPage } from "@/pages/wealth"
 import { BudgetsPage } from "@/pages/budgets"
 import { SimulatorPage } from "@/pages/simulator"
+import { ImportPage } from "@/pages/import"
 import { CalendarPage } from "@/pages/calendar"
 
 function App() {
@@ -17,6 +18,7 @@ function App() {
       <Routes>
         <Route path="/" element={<Navigate to="/transactions" replace />} />
         <Route path="/transactions" element={<TransactionsPage />} />
+        <Route path="/import" element={<ImportPage />} />
         <Route path="/calendar" element={<CalendarPage />} />
         <Route path="/investments" element={<InvestmentsPage />} />
         <Route path="/wealth" element={<WealthPage />} />

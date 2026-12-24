@@ -23,6 +23,10 @@ const PAGES: Record<string, PageInfo> = {
     title: "Transações",
     subtitle: "Gerencie suas receitas e despesas",
   },
+  "/import": {
+    title: "Importar extrato",
+    subtitle: "Traga os lançamentos do seu banco",
+  },
   "/calendar": { 
     title: "Calendário", 
     subtitle: "Visão diária das suas finanças" 

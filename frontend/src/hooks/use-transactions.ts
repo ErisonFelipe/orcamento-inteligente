@@ -19,7 +19,7 @@ export const transactionKeys = {
 }
 
 // Toda mudança em transações altera também as telas calculadas a partir delas.
-function invalidateFinancialData(queryClient: QueryClient) {
+export function invalidateFinancialData(queryClient: QueryClient) {
   queryClient.invalidateQueries({ queryKey: transactionKeys.all })
   queryClient.invalidateQueries({ queryKey: ["dashboard"] })
   queryClient.invalidateQueries({ queryKey: ["budgets"] })
