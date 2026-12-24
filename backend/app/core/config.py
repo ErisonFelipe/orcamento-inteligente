@@ -10,7 +10,9 @@ Nunca leia `os.getenv("...")` diretamente em outros módulos — sempre use
 `settings.NOME_DA_VARIAVEL`.
 """
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy import URL
 
 
 class Settings(BaseSettings):
@@ -20,6 +22,9 @@ class Settings(BaseSettings):
     APP_NAME: str = "Orçamento Inteligente"
     APP_ENV: str = "development"
     DEBUG: bool = True
+
+    # Senha de acesso ao app. Vazia, desliga o login (só em desenvolvimento).
+    APP_PASSWORD: str = ""
 
     # --- Banco de dados ---
     DB_USER: str
@@ -36,8 +41,14 @@ class Settings(BaseSettings):
         case_sensitive=True,
     )
 
+    @model_validator(mode="after")
+    def check_password(self):
+        if self.APP_ENV != "development" and len(self.APP_PASSWORD) < 12:
+            raise ValueError("Fora do desenvolvimento, APP_PASSWORD precisa ter pelo menos 12 caracteres.")
+        return self
+
     @property
-    def database_url(self) -> str:
+    def database_url(self) -> URL:
         """
         Monta a URL de conexão do SQLAlchemy com o PostgreSQL.
 
@@ -45,9 +56,10 @@ class Settings(BaseSettings):
 
         O trecho "+psycopg2" diz ao SQLAlchemy qual driver usar.
         """
-        return (
-            f"postgresql+psycopg2://{self.DB_USER}:{self.DB_PASSWORD}"
-            f"@{self.DB_HOST}:{self.DB_PORT}/{self.DB_NAME}"
+        # URL.create escapa os caracteres especiais da senha.
+        return URL.create(
+            "postgresql+psycopg2", username=self.DB_USER, password=self.DB_PASSWORD,
+            host=self.DB_HOST, port=self.DB_PORT, database=self.DB_NAME,
         )
 
 

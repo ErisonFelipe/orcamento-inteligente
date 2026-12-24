@@ -31,6 +31,9 @@ import type { InvestmentCreate, InvestmentListResult, InvestmentRead, Investment
 
 const API_BASE_URL = "/api/v1"
 
+/** Emitido quando a API recusa uma requisição por falta de sessão. */
+export const SESSION_EXPIRED_EVENT = "session-expired"
+
 export class ApiError extends Error {
   readonly status: number
   readonly detail: unknown
@@ -75,6 +78,10 @@ api.interceptors.response.use(
       message = defaultMessageFor(status)
     }
 
+    if (status === 401 && !error.config?.url?.startsWith("/auth/")) {
+      window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT))
+    }
+
     return Promise.reject(new ApiError(message, status, detail))
   },
 )
@@ -89,6 +96,21 @@ function defaultMessageFor(status: number): string {
     case 500: return "Erro interno do servidor."
     default: return `Erro inesperado (${status}).`
   }
+}
+
+export const authApi = {
+  async getSession(): Promise<{ authenticated: boolean; login_required: boolean }> {
+    const response = await api.get<{ authenticated: boolean; login_required: boolean }>("/auth/session")
+    return response.data
+  },
+
+  async login(password: string): Promise<void> {
+    await api.post("/auth/login", { password })
+  },
+
+  async logout(): Promise<void> {
+    await api.post("/auth/logout")
+  },
 }
 
 // ============================================================

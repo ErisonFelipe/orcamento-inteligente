@@ -1,0 +1,2 @@
+# O Windows trocaria o fim de linha, e o script não rodaria no Docker.
+*.sh text eol=lf

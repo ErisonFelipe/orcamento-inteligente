@@ -52,3 +52,7 @@ tmp/
 
 # ---------- Modelo de IA (treinado com as suas transações) ----------
 backend/app/services/*.joblib
+
+# ---------- Cópias do banco ----------
+backups/
+*.dump
