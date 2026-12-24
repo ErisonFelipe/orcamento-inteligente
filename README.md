@@ -52,6 +52,9 @@ O **Orçamento Inteligente** vai além de um simples caderno de gastos. Ele foi 
 - **Orçamento por categoria:**
   - Limite mensal por categoria, com alerta antes de estourar (pela previsão do mês).
   - Sugestão de limite a partir da média de gastos, com corte só na parte variável.
+- **Simulador:**
+  - Compara a previsão atual com cenários de corte de gastos, compra ou financiamento (Tabela Price) e mudança de renda.
+  - Sugere as categorias em que cortar rende mais. Nada é gravado nas transações.
 - **Investimentos & Patrimônio:**
   - Gestão de ativos (Ações, Renda Fixa, etc.).
   - **Rateio de Aportes:** Distribuição do valor transferido entre ativos e cálculo automático do "Caixa da Corretora" (sobra).
@@ -125,6 +128,8 @@ orcamento-inteligente/
 | `GET` | `/api/v1/budgets` | **Situação do orçamento no mês** |
 | `PUT` | `/api/v1/budgets/{category_id}` | Define o limite mensal de uma categoria |
 | `DELETE` | `/api/v1/budgets/{category_id}` | Remove o limite |
+| `POST` | `/api/v1/simulations` | **Simula um cenário de até 60 meses** |
+| `GET` | `/api/v1/simulations/suggestions` | Sugere onde cortar gastos |
 | `GET` | `/api/v1/investments` | Lista ativos |
 | `POST` | `/api/v1/investments/bulk` | **Cria múltiplos ativos (rateio de aporte)** |
 | `GET` | `/api/v1/dashboard/summary` | Resumo mensal, gráficos e previsão |

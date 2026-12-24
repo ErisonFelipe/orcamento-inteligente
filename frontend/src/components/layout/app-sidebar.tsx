@@ -1,6 +1,7 @@
 import {
   ArrowLeftRight,
   LayoutDashboard,
+  FlaskConical,
   Settings,
   Target,
   Tags,
@@ -26,6 +27,7 @@ const navItems: NavItem[] = [
   { label: "Patrimônio", to: "/wealth", icon: Landmark },
   { label: "Dashboard", to: "/dashboard", icon: LayoutDashboard },
   { label: "Orçamento", to: "/budgets", icon: Target },
+  { label: "Simulador", to: "/simulator", icon: FlaskConical },
   { label: "Categorias", to: "/categories", icon: Tags },
   { label: "Configurações", to: "/settings", icon: Settings },
 ]

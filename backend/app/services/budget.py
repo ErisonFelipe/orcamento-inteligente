@@ -35,23 +35,33 @@ def _status(limit: Decimal | None, spent: Decimal, projected: Decimal) -> Budget
     return "ok"
 
 
-def get_overview(db: Session, month: int, year: int, today: date) -> BudgetOverview:
+def load_expenses_by_category(db: Session) -> dict[int | None, list[Entry]]:
     rows = db.execute(
         select(
             Transaction.category_id, Transaction.description, Transaction.amount,
             Transaction.type, Transaction.date,
         ).where(Transaction.type == TransactionType.EXPENSE)
-    ).all()
-
+    )
     by_category: dict[int | None, list[Entry]] = defaultdict(list)
     for row in rows:
         by_category[row.category_id].append(
             Entry(description=row.description, amount=row.amount, type=row.type, date=row.date)
         )
+    return by_category
 
-    # O histórico começa no primeiro gasto de qualquer categoria. Assim, uma
-    # compra única no mês passado não parece um gasto de todo mês.
-    first_expense = min((row.date for row in rows if row.date <= today), default=today)
+
+def first_expense_date(by_category: dict[int | None, list[Entry]], today: date) -> date:
+    """
+    Primeiro gasto de qualquer categoria, usado como início do histórico de
+    todas. Assim, uma compra única no mês passado não parece mensal.
+    """
+    dates = (e.date for entries in by_category.values() for e in entries)
+    return min((d for d in dates if d <= today), default=today)
+
+
+def get_overview(db: Session, month: int, year: int, today: date) -> BudgetOverview:
+    by_category = load_expenses_by_category(db)
+    first_expense = first_expense_date(by_category, today)
     has_closed_month = (first_expense.year, first_expense.month) < (today.year, today.month)
     months_ahead = (year - today.year) * 12 + month - today.month
 
