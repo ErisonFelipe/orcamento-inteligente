@@ -4,6 +4,8 @@ export interface InvestmentCreate {
   amount: string;
   date: string;
   current_value?: string | null;
+  /** Quanto saiu da conta corrente. Sem valor, o aporte inteiro. */
+  from_account?: string | null;
 }
 
 export interface InvestmentUpdate {
@@ -12,6 +14,8 @@ export interface InvestmentUpdate {
   amount?: string;
   date?: string;
   current_value?: string | null;
+  /** Quanto saiu da conta corrente. Sem valor, o aporte inteiro. */
+  from_account?: string | null;
 }
 
 export interface InvestmentRead {
@@ -20,6 +24,7 @@ export interface InvestmentRead {
   type: string;
   amount: string;
   current_value: string | null;
+  from_account: string;
   date: string;
   created_at: string;
   updated_at: string;

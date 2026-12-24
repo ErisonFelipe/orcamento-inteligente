@@ -11,7 +11,7 @@ from decimal import Decimal
 from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
-from app.models import BalanceItem, Investment
+from app.models import BalanceItem, Investment, InvestmentTransfer
 from app.schemas.balance import BalanceLine, BalanceSheet, Verdict
 from app.services.projection import ZERO, Entry, project
 
@@ -27,6 +27,16 @@ def total_invested(db: Session) -> Decimal:
         (Investment.current_value.isnot(None), Investment.current_value), else_=Investment.amount
     )
     return Decimal(db.scalar(select(func.sum(current))) or 0)
+
+
+def transferred_to_investments(db: Session, until: date | None = None) -> Decimal:
+    """Total que saiu da conta corrente para investimentos."""
+    stmt = select(
+        func.sum(func.coalesce(InvestmentTransfer.amount, Investment.amount))
+    ).select_from(Investment).outerjoin(InvestmentTransfer)
+    if until is not None:
+        stmt = stmt.where(Investment.date <= until)
+    return Decimal(db.scalar(stmt) or 0)
 
 
 def judge(net_worth: Decimal, monthly_expense: Decimal) -> Verdict:
@@ -49,7 +59,7 @@ def judge(net_worth: Decimal, monthly_expense: Decimal) -> Verdict:
 
 
 def get_balance(db: Session, entries: list[Entry], today: date) -> BalanceSheet:
-    projection = project(entries, today, months=0)
+    projection = project(entries, today, months=0, invested=transferred_to_investments(db))
     cash = projection.current_balance
     invested = total_invested(db)
     # Compra parcelada é dívida assumida: as parcelas a vencer são passivo.

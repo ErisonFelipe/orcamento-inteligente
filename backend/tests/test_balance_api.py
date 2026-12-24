@@ -38,7 +38,7 @@ def test_balanco_completo(client, add):
     for i, day in enumerate(("2026-12-05", "2027-01-05", "2027-02-05"), 1):
         add(f"Notebook ({i}/3)", "500", "expense", day)
     client.post("/api/v1/investments", json={
-        "name": "Tesouro", "type": "Renda Fixa", "amount": "10000", "current_value": "11000", "date": "2026-10-01",
+        "name": "Tesouro", "type": "Renda Fixa", "amount": "4000", "current_value": "5000", "date": "2026-10-01",
     })
     create(client, "asset", "Apartamento alugado", "200000", "1200")
     create(client, "asset", "Carro", "40000", "-900")
@@ -46,11 +46,11 @@ def test_balanco_completo(client, add):
 
     result = get(client)
     assert lines(result, "assets") == {
-        "Saldo em conta": 5500, "Investimentos": 11000, "Apartamento alugado": 200000, "Carro": 40000,
+        "Saldo em conta": 1500, "Investimentos": 5000, "Apartamento alugado": 200000, "Carro": 40000,
     }
     # As duas parcelas futuras do notebook são dívida; a já paga, não.
     assert lines(result, "liabilities") == {"Parcelas a vencer": 1000, "Financiamento": 150000}
-    assert Decimal(result["total_assets"]) - Decimal(result["total_liabilities"]) == Decimal(result["net_worth"]) == 105500
+    assert Decimal(result["total_assets"]) - Decimal(result["total_liabilities"]) == Decimal(result["net_worth"]) == 95500
     assert Decimal(result["monthly_result"]) == 2000
     assert Decimal(result["positive_flow"]) == 1200
     assert Decimal(result["negative_flow"]) == 2700
