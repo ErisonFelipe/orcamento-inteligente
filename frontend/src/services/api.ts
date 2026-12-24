@@ -26,7 +26,7 @@ import type {
 } from "@/types/dashboard"
 import type { BudgetOverview } from "@/types/budget"
 import type { CutSuggestion, SimulationRequest, SimulationResponse } from "@/types/simulation"
-import type { ImportItem, ImportResult, StatementPreview } from "@/types/statement"
+import type { ImportItem, ImportResult, Opening, StatementPreview } from "@/types/statement"
 import type { BalanceItemWrite, BalanceSheet } from "@/types/balance"
 import type { InvestmentCreate, InvestmentListResult, InvestmentRead, InvestmentUpdate, InvestmentBulkCreate } from "@/types/investment"
 
@@ -279,17 +279,36 @@ export const simulationsApi = {
   },
 }
 
+function readAsBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result).split(",")[1] ?? "")
+    reader.onerror = () => reject(new Error(`Não foi possível ler ${file.name}`))
+    reader.readAsDataURL(file)
+  })
+}
+
 export const importsApi = {
-  async previewOfx(file: File): Promise<StatementPreview> {
-    const response = await api.post<StatementPreview>("/imports/ofx/preview", file, {
-      headers: { "Content-Type": "application/octet-stream" },
-    })
+  async preview(files: File[]): Promise<StatementPreview> {
+    const payload = await Promise.all(
+      files.map(async (file) => ({ name: file.name, content: await readAsBase64(file) })),
+    )
+    const response = await api.post<StatementPreview>("/imports/preview", { files: payload })
     return response.data
   },
 
-  async confirm(items: ImportItem[]): Promise<ImportResult> {
-    const response = await api.post<ImportResult>("/imports", { items })
+  async confirm(items: ImportItem[], openings: Opening[]): Promise<ImportResult> {
+    const response = await api.post<ImportResult>("/imports", { items, openings })
     return response.data
+  },
+
+  async listOpenings(): Promise<Opening[]> {
+    const response = await api.get<Opening[]>("/imports/openings")
+    return response.data
+  },
+
+  async deleteOpening(accountId: string): Promise<void> {
+    await api.delete(`/imports/openings/${accountId}`)
   },
 }
 

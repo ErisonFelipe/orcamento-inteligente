@@ -198,7 +198,7 @@ def project(
     months: int = 12,
     simulated_income: Decimal | None = None,
     history_start: date | None = None,
-    invested: Decimal = ZERO,
+    balance_offset: Decimal = ZERO,
 ) -> Projection:
     """
     Projeta o mês atual e os `months` seguintes.
@@ -210,8 +210,8 @@ def project(
     `history_start` informa desde quando há registros, para quando `entries` é
     só uma parte deles (uma categoria, por exemplo).
 
-    `invested` é o total já transferido da conta para investimentos. Sai do
-    saldo, mas não é despesa: não entra nas médias.
+    `balance_offset` é a parte do saldo que não vem de transações, como o
+    saldo inicial das contas. Não entra nas médias.
     """
     entries = list(entries)
     past = [e for e in entries if e.date <= today]
@@ -222,7 +222,7 @@ def project(
     habits, average_income, average_expense, fixed_expense = _build_habits(
         past, today, history_start
     )
-    current_balance = _total(past, INCOME) - _total(past, EXPENSE) - invested
+    current_balance = _total(past, INCOME) - _total(past, EXPENSE) + balance_offset
 
     # --- Mês atual ---
     current = _month_index(today)

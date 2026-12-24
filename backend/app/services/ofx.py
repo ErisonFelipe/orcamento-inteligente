@@ -17,6 +17,7 @@ from app.models.transaction import TransactionType
 
 BLOCK = re.compile(r"<STMTTRN>(.*?)(?=</STMTTRN>|<STMTTRN>|</BANKTRANLIST>|\Z)", re.S | re.I)
 INSTALLMENT = re.compile(r"[\s\-–(]*\bparc(?:ela)?\.?\s*(\d{1,2})\s*(?:/|de)\s*(\d{1,2})\)?\s*$", re.I)
+STATEMENT = re.compile(r"<(CC)?STMTRS>(.*?)(?=<(?:CC)?STMTRS>|\Z)", re.S | re.I)
 MAX_AMOUNT = Decimal("9999999999.99")
 
 
@@ -35,8 +36,15 @@ class StatementEntry:
 
 @dataclass(frozen=True)
 class Statement:
+    """O extrato de uma conta. Um arquivo pode trazer mais de um."""
+
+    account_id: str
+    label: str
     is_credit_card: bool
     entries: list[StatementEntry]
+    # Saldo informado pelo banco e a data dele, quando existem.
+    balance: Decimal | None
+    balance_date: date | None
 
 
 def _decode(content: bytes) -> str:
@@ -87,12 +95,18 @@ def _description(block: str) -> str:
     return text[:255]
 
 
-def parse(content: bytes) -> Statement:
-    text = _decode(content)
-    if "<OFX>" not in text.upper():
-        raise InvalidOfxError("O arquivo não é um extrato OFX.")
+def _balance(text: str) -> tuple[Decimal | None, date | None]:
+    """O saldo é só uma ajuda: se vier ilegível, o extrato continua valendo."""
+    match = re.search(r"<LEDGERBAL>(.*?)(?=</LEDGERBAL>|<AVAILBAL>|\Z)", text, re.S | re.I)
+    if not match:
+        return None, None
+    try:
+        return _amount(_field(match[1], "BALAMT")), _date(_field(match[1], "DTASOF"))
+    except InvalidOfxError:
+        return None, None
 
-    account = _field(text, "ACCTID")
+
+def _entries(text: str, account: str) -> list[StatementEntry]:
     seen: Counter[str] = Counter()
     entries = []
     for block in BLOCK.findall(text):
@@ -112,5 +126,26 @@ def parse(content: bytes) -> Statement:
             external_id=external_id, description=description, amount=abs(signed),
             type=TransactionType.INCOME if signed > 0 else TransactionType.EXPENSE, date=day,
         ))
+    return entries
 
-    return Statement(is_credit_card="<CCSTMTRS>" in text.upper(), entries=entries)
+
+def parse(content: bytes) -> list[Statement]:
+    text = _decode(content)
+    if "<OFX>" not in text.upper():
+        raise InvalidOfxError("O arquivo não é um extrato OFX.")
+
+    bank = _field(text, "ORG")
+    statements = []
+    for match in STATEMENT.finditer(text):
+        is_credit_card, body = bool(match[1]), match[2]
+        account = _field(body, "ACCTID")
+        kind = "Cartão" if is_credit_card else "Conta"
+        identity = "|".join([kind, _field(body, "BANKID"), account])
+        balance, balance_date = _balance(body)
+        statements.append(Statement(
+            account_id=hashlib.sha256(identity.encode()).hexdigest(),
+            label=" ".join(filter(None, [bank[:60], kind.lower() if bank else kind, account[-4:] and f"final {account[-4:]}"])),
+            is_credit_card=is_credit_card, entries=_entries(body, account),
+            balance=balance, balance_date=balance_date,
+        ))
+    return statements

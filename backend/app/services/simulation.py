@@ -13,7 +13,7 @@ from app.models import Category
 from app.schemas.simulation import (
     CutSuggestion, Purchase, SimulationMonth, SimulationRequest, SimulationResponse,
 )
-from app.services.balance import transferred_to_investments
+from app.services.balance import balance_offset
 from app.services.budget import first_expense_date, load_expenses_by_category
 from app.services.projection import CENT, ZERO, Entry, project
 
@@ -53,10 +53,10 @@ def _reducible_expenses(entries: list[Entry], first_expense: date, today: date, 
 
 
 def simulate(db: Session, entries: list[Entry], request: SimulationRequest, today: date) -> SimulationResponse:
-    invested = transferred_to_investments(db)
-    current = project(entries, today, months=request.months, invested=invested)
+    offset = balance_offset(db)
+    current = project(entries, today, months=request.months, balance_offset=offset)
     scenario = project(
-        entries, today, months=request.months, simulated_income=request.income, invested=invested
+        entries, today, months=request.months, simulated_income=request.income, balance_offset=offset
     )
 
     savings = [ZERO] * request.months
