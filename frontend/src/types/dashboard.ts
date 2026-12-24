@@ -14,6 +14,7 @@ export interface MonthlySummary {
 export interface ForecastInfo {
   current_day: number;
   days_in_month: number;
+  current_expense: string;
   daily_average: string;
   projected_expense: string;
   projected_balance: string;
@@ -23,6 +24,8 @@ export interface ForecastInfo {
 export interface DashboardSummary {
   expenses_by_category: CategoryExpense[];
   monthly_summary: MonthlySummary[];
+  month_income: string;
+  month_expense: string;
   forecast: ForecastInfo | null;
   total_invested: string;
 }

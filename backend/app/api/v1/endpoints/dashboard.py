@@ -6,7 +6,6 @@ import calendar
 from datetime import date, timedelta
 from decimal import Decimal
 from typing import Annotated
-from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import func, select, case
@@ -29,24 +28,61 @@ from app.schemas.dashboard import (
     ProjectionResponse, 
     CashflowForecast, 
     CashflowMonth,
-    ProjectionResponse, 
     ProjectionMonth, 
     RecurringExpensesResponse, 
     RecurringExpense,
     ExpenseIncreasesResponse,
     ExpenseIncrease,
 )
+from app.services.projection import Entry, Projection, project
 
 router = APIRouter(prefix="/dashboard", tags=["dashboard"])
+
+
+def get_today() -> date:
+    """Data de hoje como dependência, para os testes poderem fixá-la."""
+    return date.today()
+
+
+Today = Annotated[date, Depends(get_today)]
+
+
+def load_entries(db: Session) -> list[Entry]:
+    stmt = select(Transaction.description, Transaction.amount, Transaction.type, Transaction.date)
+    return [
+        Entry(description=row.description, amount=row.amount, type=row.type, date=row.date)
+        for row in db.execute(stmt)
+    ]
+
+
+def comparison_periods(month: int, year: int, today: date) -> tuple[date, date, date, date, str]:
+    """
+    Período do mês pedido e o equivalente no mês anterior.
+
+    No mês em andamento, compara só até o dia de hoje nos dois meses. Sem isso,
+    todo começo de mês parece uma grande economia.
+    """
+    first_day = date(year, month, 1)
+    last_day = date(year, month, calendar.monthrange(year, month)[1])
+    last_day_prev = first_day - timedelta(days=1)
+    first_day_prev = last_day_prev.replace(day=1)
+    label = "mês passado"
+
+    if first_day <= today < last_day:
+        last_day = today
+        last_day_prev = last_day_prev.replace(day=min(today.day, last_day_prev.day))
+        label = "mesmo período do mês passado"
+
+    return first_day, last_day, first_day_prev, last_day_prev, label
 
 
 @router.get("/summary", response_model=DashboardSummary)
 def get_dashboard_summary(
     db: Annotated[Session, Depends(get_db)],
+    today: Today,
     month: int | None = Query(None, ge=1, le=12),
     year: int | None = Query(None),
 ):
-    today = date.today()
     target_month = month if month is not None else today.month
     target_year = year if year is not None else today.year
     
@@ -80,11 +116,6 @@ def get_dashboard_summary(
     )
     total_invested = db.scalar(total_invested_stmt) or Decimal(0)
 
-    if total_invested > 0:
-        expenses_by_category.append(
-            CategoryExpense(category_id=None, name="Investimentos", color="#8b5cf6", total=total_invested)
-        )
-
     stmt_monthly = (
         select(
             func.sum(case((Transaction.type == TransactionType.INCOME, Transaction.amount), else_=0)).label("income"),
@@ -109,6 +140,7 @@ def get_dashboard_summary(
     history_result = db.execute(stmt_history).all()
     monthly_summary = [MonthlySummary(month=row.month, income=row.income, expense=row.expense) for row in history_result]
 
+    current_expense = month_expense
     daily_average = Decimal(0)
     projected_expense = month_expense
     projected_balance = month_income - month_expense
@@ -117,200 +149,136 @@ def get_dashboard_summary(
     
     if target_month == today.month and target_year == today.year:
         current_day = today.day
-        days_in_month = calendar.monthrange(target_year, target_month)[1]
-        daily_average = month_expense / current_day if current_day > 0 else Decimal(0)
-        projected_expense = daily_average * days_in_month
-        projected_balance = month_income - projected_expense
+        month_forecast = project(load_entries(db), today, months=0).current_month
+        current_expense = db.scalar(
+            select(func.sum(Transaction.amount))
+            .where(Transaction.type == TransactionType.EXPENSE)
+            .where(Transaction.date >= first_day)
+            .where(Transaction.date <= today)
+        ) or Decimal(0)
+        daily_average = current_expense / current_day
+        projected_expense = month_forecast.expense
+        projected_balance = month_forecast.income - month_forecast.expense
 
         if projected_balance < 0:
-            alert_message = "Atenção: No ritmo atual de gastos, seu saldo ficará negativo até o fim do mês."
-        elif month_income > 0 and month_expense > (month_income * Decimal('0.8')):
+            alert_message = "Atenção: A previsão é que suas despesas do mês superem suas receitas."
+        elif month_income > 0 and current_expense > (month_income * Decimal('0.8')):
             alert_message = "Cuidado: Você já gastou mais de 80% da sua receita deste mês."
 
     forecast = ForecastInfo(
         current_day=current_day, days_in_month=calendar.monthrange(target_year, target_month)[1],
-        daily_average=round(daily_average, 2), projected_expense=round(projected_expense, 2),
+        current_expense=current_expense, daily_average=round(daily_average, 2), projected_expense=round(projected_expense, 2),
         projected_balance=round(projected_balance, 2), alert_message=alert_message
     )
 
     return DashboardSummary(
         expenses_by_category=expenses_by_category, monthly_summary=monthly_summary,
+        month_income=month_income, month_expense=month_expense,
         forecast=forecast, total_invested=total_invested
     )
 
 
 @router.get("/wealth", response_model=AnnualWealthSummary)
-def get_annual_wealth(db: Annotated[Session, Depends(get_db)], year: int = date.today().year):
-    today = date.today()
-    
-    stmt_current = select(func.sum(case((Transaction.type == TransactionType.INCOME, Transaction.amount), else_=-Transaction.amount))).where(Transaction.date <= today)
-    current_cash = db.scalar(stmt_current) or Decimal(0)
+def get_annual_wealth(
+    db: Annotated[Session, Depends(get_db)],
+    today: Today,
+    year: int | None = Query(None, ge=2000, le=2100),
+):
+    year = year if year is not None else today.year
+    entries = load_entries(db)
 
-    first_day = date(year, 1, 1)
-    last_day = date(year, 12, 31)
-    
-    stmt_future = select(func.sum(case((Transaction.type == TransactionType.INCOME, Transaction.amount), else_=-Transaction.amount))).where(Transaction.date > today).where(Transaction.date >= first_day).where(Transaction.date <= last_day)
-    future_cash = db.scalar(stmt_future) or Decimal(0)
-    projected_cash = current_cash + future_cash
+    in_year = [e for e in entries if e.date.year == year]
+    total_income = sum((e.amount for e in in_year if e.type == TransactionType.INCOME), Decimal(0))
+    total_expense = sum((e.amount for e in in_year if e.type == TransactionType.EXPENSE), Decimal(0))
 
-    stmt_year = select(
-        func.sum(case((Transaction.type == TransactionType.INCOME, Transaction.amount), else_=0)).label("income"),
-        func.sum(case((Transaction.type == TransactionType.EXPENSE, Transaction.amount), else_=0)).label("expense")
-    ).where(Transaction.date >= first_day).where(Transaction.date <= last_day)
-    res_year = db.execute(stmt_year).first()
-    total_income = Decimal(res_year.income or 0)
-    total_expense = Decimal(res_year.expense or 0)
+    months_to_december = max(0, (year - today.year) * 12 + 12 - today.month)
+    projection = project(entries, today, months=months_to_december)
+    current_cash = projection.current_balance
+
+    if year < today.year:
+        # Ano encerrado: não há o que projetar, vale o que foi registrado.
+        projected_income, projected_expense = total_income, total_expense
+        projected_cash = sum(
+            (e.amount if e.type == TransactionType.INCOME else -e.amount
+             for e in entries if e.date.year <= year),
+            Decimal(0),
+        )
+    else:
+        forecast = [m for m in [projection.current_month, *projection.months] if m.year == year]
+        projected_income = sum((m.income for m in forecast), Decimal(0))
+        projected_expense = sum((m.expense for m in forecast), Decimal(0))
+        projected_cash = forecast[-1].balance
+        if year == today.year:
+            # Os meses já encerrados deste ano entram pelo valor registrado.
+            closed = [e for e in in_year if e.date.month < today.month]
+            projected_income += sum((e.amount for e in closed if e.type == TransactionType.INCOME), Decimal(0))
+            projected_expense += sum((e.amount for e in closed if e.type == TransactionType.EXPENSE), Decimal(0))
 
     stmt_investments = select(func.sum(case((Investment.current_value.isnot(None), Investment.current_value), else_=Investment.amount)))
     total_invested = Decimal(db.scalar(stmt_investments) or 0)
 
-    net_worth = current_cash + total_invested
-
-    projected_income = total_income
-    projected_expense = total_expense
-    if year == today.year and today.month > 0:
-        projected_income = (total_income / today.month) * 12
-        projected_expense = (total_expense / today.month) * 12
-
-    projected_savings = projected_income - projected_expense
-
     return AnnualWealthSummary(
         year=year, total_income=total_income, total_expense=total_expense,
         current_cash=current_cash, projected_cash=projected_cash, total_invested=total_invested,
-        net_worth=net_worth, projected_annual_income=round(projected_income, 2),
-        projected_annual_expense=round(projected_expense, 2), projected_annual_savings=round(projected_savings, 2)
+        net_worth=current_cash + total_invested, projected_annual_income=projected_income,
+        projected_annual_expense=projected_expense, projected_annual_savings=projected_income - projected_expense
     )
 
 
 @router.get("/cashflow", response_model=CashflowForecast)
-def get_cashflow_forecast(db: Annotated[Session, Depends(get_db)], months: int = Query(6, ge=1, le=12)):
-    today = date.today()
-    
-    # 1. Saldo Atual
-    stmt_past = select(func.sum(case((Transaction.type == TransactionType.INCOME, Transaction.amount), else_=-Transaction.amount))).where(Transaction.date <= today)
-    current_balance = db.scalar(stmt_past) or Decimal(0)
-
-    # 2. Média dos últimos 3 meses (para projetar meses sem contas agendadas)
-    start_avg = today - timedelta(days=90)
-    stmt_avg = select(
-        func.sum(case((Transaction.type == TransactionType.INCOME, Transaction.amount), else_=0)).label("income"),
-        func.sum(case((Transaction.type == TransactionType.EXPENSE, Transaction.amount), else_=0)).label("expense")
-    ).where(Transaction.date >= start_avg).where(Transaction.date <= today)
-    
-    res_avg = db.execute(stmt_avg).first()
-    avg_income = Decimal(res_avg.income or 0) / 3
-    avg_expense = Decimal(res_avg.expense or 0) / 3
-
-    # 3. Contas Futuras Agendadas
-    future_month_col = func.to_char(Transaction.date, 'YYYY-MM').label('month')
-    stmt_future = (
-        select(
-            future_month_col, 
-            func.sum(case((Transaction.type == TransactionType.INCOME, Transaction.amount), else_=0)).label("income"), 
-            func.sum(case((Transaction.type == TransactionType.EXPENSE, Transaction.amount), else_=0)).label("expense")
-        )
-        .where(Transaction.date > today)
-        .group_by(future_month_col)
+def get_cashflow_forecast(
+    db: Annotated[Session, Depends(get_db)],
+    today: Today,
+    months: int = Query(6, ge=1, le=12),
+):
+    projection = project(load_entries(db), today, months=months)
+    return CashflowForecast(
+        current_balance=projection.current_balance,
+        forecast=[
+            CashflowMonth(month=m.label, income=m.income, expense=m.expense, balance=m.balance)
+            for m in projection.months
+        ],
     )
-    future_result = db.execute(stmt_future).all()
-    future_dict = {row.month: (Decimal(row.income or 0), Decimal(row.expense or 0)) for row in future_result}
 
-    forecast_list = []
-    running_balance = current_balance
-    current_y, current_m = today.year, today.month
 
-    for _ in range(months):
-        current_m += 1
-        if current_m > 12:
-            current_m = 1
-            current_y += 1
-        month_str = f"{current_y}-{current_m:02d}"
-        
-        # Soma a média com as contas agendadas para o mês
-        scheduled_inc, scheduled_exp = future_dict.get(month_str, (Decimal(0), Decimal(0)))
-        proj_income = avg_income + scheduled_inc
-        proj_expense = avg_expense + scheduled_exp
-        
-        running_balance += (proj_income - proj_expense)
-        
-        forecast_list.append(
-            CashflowMonth(
-                month=month_str, 
-                income=proj_income,
-                expense=proj_expense,
-                balance=running_balance
+def to_projection_response(projection: Projection, average_income: Decimal, alert_template: str) -> ProjectionResponse:
+    return ProjectionResponse(
+        current_balance=projection.current_balance,
+        average_monthly_net=average_income - projection.average_expense,
+        projection=[
+            ProjectionMonth(
+                month=m.label, projected_balance=m.balance,
+                projected_income=m.income, projected_expense=m.expense,
+                alert_message=alert_template.format(month=m.label) if m.balance < 0 else None,
             )
-        )
+            for m in projection.months
+        ],
+    )
 
-    return CashflowForecast(current_balance=current_balance, forecast=forecast_list)
+
+def current_projection_response(entries: list[Entry], today: date) -> ProjectionResponse:
+    projection = project(entries, today)
+    return to_projection_response(
+        projection, projection.average_income,
+        "Atenção: Projeção de saldo negativo em {month}. Reveja seus gastos.",
+    )
 
 
 @router.get("/projection", response_model=ProjectionResponse)
-def get_12_month_projection(db: Annotated[Session, Depends(get_db)]):
-    today = date.today()
-    stmt_current = select(func.sum(case((Transaction.type == TransactionType.INCOME, Transaction.amount), else_=-Transaction.amount))).where(Transaction.date <= today)
-    current_balance = db.scalar(stmt_current) or Decimal(0)
+def get_12_month_projection(db: Annotated[Session, Depends(get_db)], today: Today):
+    return current_projection_response(load_entries(db), today)
 
-    start_avg = today - timedelta(days=90)
-    stmt_avg = select(
-        func.sum(case((Transaction.type == TransactionType.INCOME, Transaction.amount), else_=0)).label("income"),
-        func.sum(case((Transaction.type == TransactionType.EXPENSE, Transaction.amount), else_=0)).label("expense")
-    ).where(Transaction.date >= start_avg).where(Transaction.date <= today)
-    
-    res_avg = db.execute(stmt_avg).first()
-    avg_income = Decimal(res_avg.income or 0) / 3
-    avg_expense = Decimal(res_avg.expense or 0) / 3
-    avg_net = avg_income - avg_expense
-
-    future_month_col = func.to_char(Transaction.date, 'YYYY-MM').label('month')
-    stmt_future = (
-        select(future_month_col, func.sum(case((Transaction.type == TransactionType.INCOME, Transaction.amount), else_=0)).label("income"), func.sum(case((Transaction.type == TransactionType.EXPENSE, Transaction.amount), else_=0)).label("expense"))
-        .where(Transaction.date > today).group_by(future_month_col)
-    )
-    future_res = db.execute(stmt_future).all()
-    future_dict = {row.month: (Decimal(row.income or 0), Decimal(row.expense or 0)) for row in future_res}
-
-    projection_list = []
-    running_balance = current_balance
-    current_y, current_m = today.year, today.month
-
-    for _ in range(12):
-        current_m += 1
-        if current_m > 12:
-            current_m = 1
-            current_y += 1
-        month_str = f"{current_y}-{current_m:02d}"
-        
-        proj_income = avg_income
-        proj_expense = avg_expense
-        
-        if month_str in future_dict:
-            scheduled_inc, scheduled_exp = future_dict[month_str]
-            proj_income += scheduled_inc
-            proj_expense += scheduled_exp
-
-        running_balance += (proj_income - proj_expense)
-        
-        alert = None
-        if running_balance < 0:
-            alert = f"Atenção: Projeção de saldo negativo em {month_str}. Reveja seus gastos."
-
-        projection_list.append(ProjectionMonth(
-            month=month_str, projected_balance=running_balance,
-            projected_income=proj_income, projected_expense=proj_expense, alert_message=alert
-        ))
-
-    return ProjectionResponse(current_balance=current_balance, average_monthly_net=avg_net, projection=projection_list)
 
 @router.get("/recurring-expenses", response_model=RecurringExpensesResponse)
 def get_recurring_expenses(
     db: Annotated[Session, Depends(get_db)],
+    today: Today,
 ):
     """
-    Identifica gastos recorrentes baseado no histórico dos últimos 90 dias.
+    Identifica gastos recorrentes nos últimos 3 meses completos e no atual.
     """
-    today = date.today()
-    start_date = today - timedelta(days=90)
+    index = today.year * 12 + today.month - 1 - 3
+    start_date = date(index // 12, index % 12 + 1, 1)
 
     # 1. Agrupa as despesas por descrição e conta em quantos meses distintos elas apareceram
     month_col = func.to_char(Transaction.date, 'YYYY-MM')
@@ -318,7 +286,8 @@ def get_recurring_expenses(
     stmt = (
         select(
             func.lower(Transaction.description).label("description"),
-            func.avg(Transaction.amount).label("avg_amount"),
+            # Gasto por mês, não por compra: 4 idas ao mercado contam juntas.
+            (func.sum(Transaction.amount) / func.count(func.distinct(month_col))).label("avg_amount"),
             func.count(func.distinct(month_col)).label("months_count"),
             func.max(Transaction.date).label("last_date"),
             Category.name.label("category_name"),
@@ -327,9 +296,10 @@ def get_recurring_expenses(
         .outerjoin(Category, Transaction.category_id == Category.id)
         .where(Transaction.type == TransactionType.EXPENSE)
         .where(Transaction.date >= start_date)
+        .where(Transaction.date <= today)
         .group_by(func.lower(Transaction.description), Category.name, Category.color)
         .having(func.count(func.distinct(month_col)) >= 2) # Apareceu em pelo menos 2 meses
-        .order_by(func.avg(Transaction.amount).desc())
+        .order_by(func.sum(Transaction.amount).desc())
     )
 
     results = db.execute(stmt).all()
@@ -347,12 +317,11 @@ def get_recurring_expenses(
             next_year += 1
             
         # Lida com fim de mês (ex: 31/01 + 1 mês = 28/02)
-        import calendar
         last_day_of_next_month = calendar.monthrange(next_year, next_month)[1]
         next_day = min(last_date.day, last_day_of_next_month)
         next_date = date(next_year, next_month, next_day)
 
-        avg_amount = Decimal(row.avg_amount or 0)
+        avg_amount = round(Decimal(row.avg_amount or 0), 2)
         total_monthly += avg_amount
 
         recurring_expenses.append(
@@ -374,24 +343,14 @@ def get_recurring_expenses(
 @router.get("/insights", response_model=InsightsResponse)
 def get_insights(
     db: Annotated[Session, Depends(get_db)],
+    today: Today,
     month: int = Query(..., ge=1, le=12),
     year: int = Query(...),
 ):
     """
     Compara os gastos do mês atual com o mês anterior e gera insights automáticos.
     """
-    # Mês Atual
-    first_day_current = date(year, month, 1)
-    last_day_current = date(year, month, calendar.monthrange(year, month)[1])
-    
-    # Mês Anterior
-    if month == 1:
-        prev_month, prev_year = 12, year - 1
-    else:
-        prev_month, prev_year = month - 1, year
-        
-    first_day_prev = date(prev_year, prev_month, 1)
-    last_day_prev = date(prev_year, prev_month, calendar.monthrange(prev_year, prev_month)[1])
+    first_day_current, last_day_current, first_day_prev, last_day_prev, period_label = comparison_periods(month, year, today)
 
     # Busca gastos agrupados por categoria (Atual)
     stmt_current = (
@@ -428,14 +387,14 @@ def get_insights(
                 insights.append(InsightItem(
                     type="warning",
                     title=f"Aumento em {cat_name}",
-                    description=f"Você gastou {pct_change:.0f}% a mais com {cat_name} do que no mês passado (R$ {current_total} vs R$ {prev_total}).",
+                    description=f"Você gastou {pct_change:.0f}% a mais com {cat_name} do que no {period_label} (R$ {current_total} vs R$ {prev_total}).",
                     category=cat_name
                 ))
             elif pct_change < -15: # Economia maior que 15%
                 insights.append(InsightItem(
                     type="success",
                     title=f"Economia em {cat_name}",
-                    description=f"Parabéns! Você economizou {abs(pct_change):.0f}% em {cat_name} em relação ao mês passado.",
+                    description=f"Parabéns! Você economizou {abs(pct_change):.0f}% em {cat_name} em relação ao {period_label}.",
                     category=cat_name
                 ))
         elif current_total > 500: # Gastos novos muito altos em categorias que não existiam no mês anterior
@@ -451,7 +410,7 @@ def get_insights(
         insights.append(InsightItem(
             type="info",
             title="Tudo sob controle",
-            description="Não detectamos variações bruscas nos seus gastos em relação ao mês passado.",
+            description=f"Não detectamos variações bruscas nos seus gastos em relação ao {period_label}.",
             category="Geral"
         ))
 
@@ -461,77 +420,24 @@ def get_insights(
 def simulate_income(
     payload: IncomeSimulationRequest,
     db: Annotated[Session, Depends(get_db)],
+    today: Today,
 ):
-    # 1. Pega a projeção atual (real) chamando a função que já criamos
-    current_projection = get_12_month_projection(db)
-    
-    # 2. Calcula o saldo atual
-    today = date.today()
-    stmt_current = select(func.sum(case((Transaction.type == TransactionType.INCOME, Transaction.amount), else_=-Transaction.amount))).where(Transaction.date <= today)
-    current_balance = db.scalar(stmt_current) or Decimal(0)
-
-    # 3. Pega a média de despesas dos últimos 90 dias
-    start_avg = today - timedelta(days=90)
-    stmt_avg = select(
-        func.sum(case((Transaction.type == TransactionType.EXPENSE, Transaction.amount), else_=0)).label("expense")
-    ).where(Transaction.date >= start_avg).where(Transaction.date <= today)
-    res_avg = db.execute(stmt_avg).first()
-    avg_expense = Decimal(res_avg.expense or 0) / 3
-
-    # 4. Busca contas agendadas
-    future_month_col = func.to_char(Transaction.date, 'YYYY-MM').label('month')
-    stmt_future = (
-        select(future_month_col, 
-               func.sum(case((Transaction.type == TransactionType.INCOME, Transaction.amount), else_=0)).label("income"), 
-               func.sum(case((Transaction.type == TransactionType.EXPENSE, Transaction.amount), else_=0)).label("expense"))
-        .where(Transaction.date > today).group_by(future_month_col)
-    )
-    future_dict = {row.month: (Decimal(row.income or 0), Decimal(row.expense or 0)) for row in db.execute(stmt_future).all()}
-
-    # 5. Monta a projeção simulada
-    simulated_list = []
-    running_balance = current_balance
-    current_y, current_m = today.year, today.month
-    simulated_income = Decimal(payload.simulated_income)
-
-    for _ in range(12):
-        current_m += 1
-        if current_m > 12:
-            current_m = 1
-            current_y += 1
-        month_str = f"{current_y}-{current_m:02d}"
-        
-        proj_income = simulated_income # AQUI ESTÁ A DIFERENÇA: usamos o valor simulado
-        proj_expense = avg_expense
-        
-        if month_str in future_dict:
-            scheduled_inc, scheduled_exp = future_dict[month_str]
-            proj_income += scheduled_inc # Soma contas extras agendadas
-            proj_expense += scheduled_exp
-
-        running_balance += (proj_income - proj_expense)
-        
-        alert = None
-        if running_balance < 0:
-            alert = f"Alerta: Saldo negativo em {month_str} com esta renda."
-
-        simulated_list.append(ProjectionMonth(
-            month=month_str, projected_balance=running_balance,
-            projected_income=proj_income, projected_expense=proj_expense, alert_message=alert
-        ))
+    entries = load_entries(db)
+    simulated = project(entries, today, simulated_income=payload.simulated_income)
 
     return IncomeSimulationResponse(
-        current_projection=current_projection,
-        simulated_projection=ProjectionResponse(
-            current_balance=current_balance,
-            average_monthly_net=simulated_income - avg_expense,
-            projection=simulated_list
-        )
+        current_projection=current_projection_response(entries, today),
+        simulated_projection=to_projection_response(
+            simulated, payload.simulated_income,
+            "Alerta: Saldo negativo em {month} com esta renda.",
+        ),
     )
-    
+
+
 @router.get("/expense-increases", response_model=ExpenseIncreasesResponse)
 def get_expense_increases(
     db: Annotated[Session, Depends(get_db)],
+    today: Today,
     month: int = Query(..., ge=1, le=12),
     year: int = Query(...),
 ):
@@ -539,18 +445,7 @@ def get_expense_increases(
     Compara os gastos do mês atual com o mês anterior e retorna as categorias
     onde houve um AUMENTO de despesas.
     """
-    # Define as datas do mês atual
-    first_day_current = date(year, month, 1)
-    last_day_current = date(year, month, calendar.monthrange(year, month)[1])
-    
-    # Define as datas do mês anterior
-    if month == 1:
-        prev_month, prev_year = 12, year - 1
-    else:
-        prev_month, prev_year = month - 1, year
-        
-    first_day_prev = date(prev_year, prev_month, 1)
-    last_day_prev = date(prev_year, prev_month, calendar.monthrange(prev_year, prev_month)[1])
+    first_day_current, last_day_current, first_day_prev, last_day_prev, _ = comparison_periods(month, year, today)
 
     # 1. Busca os gastos do mês atual por categoria
     stmt_current = (

@@ -3,7 +3,7 @@ Schemas para os dados agregados do Dashboard.
 """
 
 from decimal import Decimal
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from datetime import date
 
 class CategoryExpense(BaseModel):
@@ -22,6 +22,7 @@ class MonthlySummary(BaseModel):
 class ForecastInfo(BaseModel):
     current_day: int
     days_in_month: int
+    current_expense: Decimal
     daily_average: Decimal
     projected_expense: Decimal
     projected_balance: Decimal
@@ -31,6 +32,8 @@ class ForecastInfo(BaseModel):
 class DashboardSummary(BaseModel):
     expenses_by_category: list[CategoryExpense]
     monthly_summary: list[MonthlySummary]
+    month_income: Decimal
+    month_expense: Decimal
     forecast: ForecastInfo | None
     total_invested: Decimal
 
@@ -95,7 +98,7 @@ class InsightsResponse(BaseModel):
     insights: list[InsightItem]
     
 class IncomeSimulationRequest(BaseModel):
-    simulated_income: Decimal
+    simulated_income: Decimal = Field(ge=0)
 
 class IncomeSimulationResponse(BaseModel):
     current_projection: ProjectionResponse

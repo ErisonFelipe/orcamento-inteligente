@@ -120,8 +120,6 @@ export function DashboardPage() {
   const lastMonthProjection = projectionList.length > 0 ? projectionList[projectionList.length - 1].projected_balance : "0"
   const alerts = projectionList.filter(item => item.alert_message !== null)
 
-  const totalIncome = Array.isArray(data.monthly_summary) ? data.monthly_summary.reduce((acc, curr) => acc + Number(curr.income), 0) : 0
-  const totalExpense = Array.isArray(data.monthly_summary) ? data.monthly_summary.reduce((acc, curr) => acc + Number(curr.expense), 0) : 0
   const forecast = data.forecast
   const monthProgress = forecast ? Math.round((forecast.current_day / forecast.days_in_month) * 100) : 0
 
@@ -170,7 +168,7 @@ export function DashboardPage() {
               Radar de Gastos (Categorias em Alta)
             </CardTitle>
             <CardDescription>
-              Comparação com o mês anterior. Fique de olho nestas categorias!
+              Comparação com o mesmo período do mês anterior. Fique de olho nestas categorias!
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -235,7 +233,7 @@ export function DashboardPage() {
             <div className="grid gap-4 sm:grid-cols-3">
               <div className="bg-background/60 p-4 rounded-lg border">
                 <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-1">Despesa Atual</p>
-                <p className="text-xl font-bold text-foreground">{formatCurrency(totalExpense.toString())}</p>
+                <p className="text-xl font-bold text-foreground">{formatCurrency(forecast.current_expense)}</p>
               </div>
               
               <div className="bg-background/60 p-4 rounded-lg border">
@@ -460,16 +458,16 @@ export function DashboardPage() {
         <Card>
           <CardHeader>
             <CardTitle>Resumo Financeiro</CardTitle>
-            <CardDescription>Totais do período</CardDescription>
+            <CardDescription>Totais do mês selecionado</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4 pt-4">
             <div className="flex items-center justify-between border-b border-border pb-4">
               <span className="text-sm font-medium text-muted-foreground">Total em Receitas</span>
-              <span className="text-lg font-bold text-income">+ {formatCurrency(totalIncome.toString())}</span>
+              <span className="text-lg font-bold text-income">+ {formatCurrency(data.month_income)}</span>
             </div>
             <div className="flex items-center justify-between border-b border-border pb-4">
               <span className="text-sm font-medium text-muted-foreground">Total em Despesas</span>
-              <span className="text-lg font-bold text-expense">- {formatCurrency(totalExpense.toString())}</span>
+              <span className="text-lg font-bold text-expense">- {formatCurrency(data.month_expense)}</span>
             </div>
             <div className="flex items-center justify-between">
               <span className="text-sm font-medium text-muted-foreground">Total Investido</span>
