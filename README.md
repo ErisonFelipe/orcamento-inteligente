@@ -134,3 +134,24 @@ orcamento-inteligente/
 | 7 | Previsão de Saldo e Alertas | ✅ |
 | 8 | Módulo de Investimentos, Patrimônio e Lote (Bulk) | ✅ |
 | **9** | **Deploy em produção** | ⏳ |
+
+---
+
+## 🔮 Como a previsão é calculada
+
+Todas as telas usam o mesmo motor (`backend/app/services/projection.py`). Cada mês futuro soma:
+
+1. o que já está lançado para aquele mês;
+2. a média por descrição dos últimos 3 meses completos, sem repetir uma conta que já esteja lançada.
+
+Despesas parceladas param na última parcela. Receitas recorrentes continuam depois da última repetição.
+
+## 🧪 Testes
+
+```bash
+cd backend
+pip install -r requirements-dev.txt
+python -m pytest
+```
+
+Os testes usam um banco temporário em memória e nunca acessam o banco configurado no `.env`.
