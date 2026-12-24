@@ -22,6 +22,7 @@ export function useCreateCategory() {
     mutationFn: (payload: CategoryCreate) => categoriesApi.create(payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: categoryKeys.lists() })
+      queryClient.invalidateQueries({ queryKey: ["budgets"] })
     },
   })
 }
@@ -33,6 +34,7 @@ export function useUpdateCategory() {
       categoriesApi.update(id, payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: categoryKeys.lists() })
+      queryClient.invalidateQueries({ queryKey: ["budgets"] })
       // Invalida também as transações, pois elas contêm o nome da categoria
       queryClient.invalidateQueries({ queryKey: ["transactions"] })
     },
@@ -45,6 +47,7 @@ export function useDeleteCategory() {
     mutationFn: (id: number) => categoriesApi.delete(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: categoryKeys.lists() })
+      queryClient.invalidateQueries({ queryKey: ["budgets"] })
       queryClient.invalidateQueries({ queryKey: ["transactions"] })
     },
   })

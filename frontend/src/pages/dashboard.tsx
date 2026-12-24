@@ -14,6 +14,7 @@ import {
 } from "@/hooks/use-dashboard"
 
 import { formatCurrency } from "@/lib/format"
+import { BudgetAlerts } from "@/components/budgets/budget-alerts"
 import { MonthSelector } from "@/components/layout/month-selector"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { ChartContainer, ChartTooltip, ChartTooltipContent, ChartLegend, ChartLegendContent } from "@/components/ui/chart"
@@ -128,6 +129,8 @@ export function DashboardPage() {
       <div className="flex justify-end">
         <MonthSelector month={month} year={year} onChange={(m, y) => { setMonth(m); setYear(y); }} />
       </div>
+
+      <BudgetAlerts month={month} year={year} />
 
       {/* MOTOR DE INSIGHTS */}
       {insights && insights.insights.length > 0 && (

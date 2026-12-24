@@ -2,6 +2,7 @@ import {
   ArrowLeftRight,
   LayoutDashboard,
   Settings,
+  Target,
   Tags,
   Wallet,
   TrendingUp,
@@ -24,6 +25,7 @@ const navItems: NavItem[] = [
   { label: "Investimentos", to: "/investments", icon: TrendingUp },
   { label: "Patrimônio", to: "/wealth", icon: Landmark },
   { label: "Dashboard", to: "/dashboard", icon: LayoutDashboard },
+  { label: "Orçamento", to: "/budgets", icon: Target },
   { label: "Categorias", to: "/categories", icon: Tags },
   { label: "Configurações", to: "/settings", icon: Settings },
 ]

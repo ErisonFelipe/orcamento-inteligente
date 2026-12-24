@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query"
 
 import { transactionsApi } from "@/services/api"
 import type {
@@ -16,6 +16,13 @@ export const transactionKeys = {
   details: () => [...transactionKeys.all, "detail"] as const,
   detail: (id: number) => [...transactionKeys.details(), id] as const,
     calendar: (month: number, year: number) => [...transactionKeys.all, "calendar", month, year] as const,
+}
+
+// Toda mudança em transações altera também as telas calculadas a partir delas.
+function invalidateFinancialData(queryClient: QueryClient) {
+  queryClient.invalidateQueries({ queryKey: transactionKeys.all })
+  queryClient.invalidateQueries({ queryKey: ["dashboard"] })
+  queryClient.invalidateQueries({ queryKey: ["budgets"] })
 }
 
 export function useTransactions(filters: TransactionFilters = {}) {
@@ -38,7 +45,7 @@ export function useCreateTransaction() {
   return useMutation({
     mutationFn: (payload: TransactionCreate) => transactionsApi.create(payload),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: transactionKeys.lists() })
+      invalidateFinancialData(queryClient)
     },
   })
 }
@@ -48,9 +55,8 @@ export function useUpdateTransaction() {
   return useMutation({
     mutationFn: ({ id, payload }: { id: number; payload: TransactionUpdate }) =>
       transactionsApi.update(id, payload),
-    onSuccess: (_data, { id }) => {
-      queryClient.invalidateQueries({ queryKey: transactionKeys.lists() })
-      queryClient.invalidateQueries({ queryKey: transactionKeys.detail(id) })
+    onSuccess: () => {
+      invalidateFinancialData(queryClient)
     },
   })
 }
@@ -60,7 +66,7 @@ export function useDeleteTransaction() {
   return useMutation({
     mutationFn: (id: number) => transactionsApi.delete(id),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: transactionKeys.lists() })
+      invalidateFinancialData(queryClient)
     },
   })
 }
@@ -70,7 +76,7 @@ export function useCreateBulkTransaction() {
   return useMutation({
     mutationFn: (payload: TransactionBulkCreate) => transactionsApi.createBulk(payload),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: transactionKeys.lists() })
+      invalidateFinancialData(queryClient)
     },
   })
 }
@@ -80,8 +86,7 @@ export function useClearAllTransactions() {
   return useMutation({
     mutationFn: () => transactionsApi.clearAll(),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: transactionKeys.lists() })
-      queryClient.invalidateQueries({ queryKey: ["dashboard"] })
+      invalidateFinancialData(queryClient)
       queryClient.invalidateQueries({ queryKey: ["investments"] })
     },
   })

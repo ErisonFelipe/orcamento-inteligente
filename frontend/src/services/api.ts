@@ -24,6 +24,7 @@ import type {
   InsightsResponse,
   ExpenseIncreasesResponse 
 } from "@/types/dashboard"
+import type { BudgetOverview } from "@/types/budget"
 import type { InvestmentCreate, InvestmentListResult, InvestmentRead, InvestmentUpdate, InvestmentBulkCreate } from "@/types/investment"
 
 const API_BASE_URL = "/api/v1"
@@ -223,6 +224,21 @@ export const dashboardApi = {
   async getExpenseIncreases(month: number, year: number): Promise<ExpenseIncreasesResponse> {
     const response = await api.get<ExpenseIncreasesResponse>("/dashboard/expense-increases", { params: { month, year } })
     return response.data
+  },
+}
+
+export const budgetsApi = {
+  async getOverview(month: number, year: number): Promise<BudgetOverview> {
+    const response = await api.get<BudgetOverview>("/budgets", { params: { month, year } })
+    return response.data
+  },
+
+  async setLimit(categoryId: number, monthly_limit: string): Promise<void> {
+    await api.put(`/budgets/${categoryId}`, { monthly_limit })
+  },
+
+  async removeLimit(categoryId: number): Promise<void> {
+    await api.delete(`/budgets/${categoryId}`)
   },
 }
 

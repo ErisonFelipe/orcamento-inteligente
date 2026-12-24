@@ -49,6 +49,9 @@ O **Orçamento Inteligente** vai além de um simples caderno de gastos. Ele foi 
   - Cálculo matemático direto no campo de valor (ex: `1600 * 2`).
   - **Recorrência:** Criar o salário do ano inteiro em um clique.
   - **Parcelamento:** Dividir despesas mensalmente de forma automática e precisa.
+- **Orçamento por categoria:**
+  - Limite mensal por categoria, com alerta antes de estourar (pela previsão do mês).
+  - Sugestão de limite a partir da média de gastos, com corte só na parte variável.
 - **Investimentos & Patrimônio:**
   - Gestão de ativos (Ações, Renda Fixa, etc.).
   - **Rateio de Aportes:** Distribuição do valor transferido entre ativos e cálculo automático do "Caixa da Corretora" (sobra).
@@ -101,6 +104,9 @@ orcamento-inteligente/
 - `id` (PK), `description`, `amount` (Numeric 12,2), `type` (Enum: income/expense)
 - `category_id` (FK, ON DELETE SET NULL), `date`, `created_at`, `updated_at`
 
+### Tabela `budgets`
+- `category_id` (PK e FK, ON DELETE CASCADE), `monthly_limit` (Numeric 12,2), `created_at`, `updated_at`
+
 ### Tabela `investments`
 - `id` (PK), `name`, `type` (String: Ações, Renda Fixa, Caixa), `amount` (Numeric 12,2)
 - `date`, `created_at`, `updated_at`
@@ -116,6 +122,9 @@ orcamento-inteligente/
 | `POST` | `/api/v1/transactions/bulk` | **Cria múltiplas transações (parcelas/recorrência)** |
 | `POST` | `/api/v1/transactions/predict-category` | **Sugere categoria via IA** |
 | `GET` | `/api/v1/categories` | Lista categorias |
+| `GET` | `/api/v1/budgets` | **Situação do orçamento no mês** |
+| `PUT` | `/api/v1/budgets/{category_id}` | Define o limite mensal de uma categoria |
+| `DELETE` | `/api/v1/budgets/{category_id}` | Remove o limite |
 | `GET` | `/api/v1/investments` | Lista ativos |
 | `POST` | `/api/v1/investments/bulk` | **Cria múltiplos ativos (rateio de aporte)** |
 | `GET` | `/api/v1/dashboard/summary` | Resumo mensal, gráficos e previsão |
