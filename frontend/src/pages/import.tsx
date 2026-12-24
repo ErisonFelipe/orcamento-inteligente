@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom"
 import { toast } from "sonner"
 
 import { OpeningFields, SavedOpenings } from "@/components/imports/opening-balances"
+import { PdfHelp } from "@/components/imports/pdf-help"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { useCategories } from "@/hooks/use-categories"
@@ -20,6 +21,8 @@ function noteText(item: StatementItem, isCreditCard: boolean): string | null {
       return "Parece repetido: há uma transação de mesmo valor em data próxima"
     case "own_transfer":
       return "Transferência entre suas contas: não é receita nem despesa"
+    case "unclear_sign":
+      return "O PDF não deixa claro se o dinheiro entrou ou saiu: lance à mão"
     case "investment":
       return "Aplicação ou resgate: registre em Investimentos"
     case "card_payment":
@@ -33,6 +36,8 @@ function noteText(item: StatementItem, isCreditCard: boolean): string | null {
 
 export function ImportPage() {
   const [preview, setPreview] = useState<StatementPreview | null>(null)
+  // PDFs do último envio, para gerar o modelo se a leitura falhar.
+  const [pdfs, setPdfs] = useState<File[]>([])
   const { data: categories = [] } = useCategories()
   const previewMutation = usePreviewStatements()
   const confirmMutation = useConfirmImport()
@@ -41,6 +46,8 @@ export function ImportPage() {
   const items = preview?.items ?? []
   const selected = items.filter((item) => item.selected)
   const accounts = new Map(preview?.accounts.map((account) => [account.id, account]))
+  const unverified = preview?.accounts.filter((account) => account.matches_balance !== true) ?? []
+  const pdfNeedsHelp = pdfs.length > 0 && !previewMutation.isPending && (!preview || unverified.length > 0)
   const withOpening = preview?.accounts.filter((account) => account.opening) ?? []
   const openings = withOpening.flatMap(({ id, label, opening }) =>
     opening?.selected && opening.amount !== null
@@ -53,13 +60,15 @@ export function ImportPage() {
     // Limpa o campo para que os mesmos arquivos possam ser escolhidos de novo.
     event.target.value = ""
     if (files.length === 0) return
+    setPdfs(files.filter((file) => file.name.toLowerCase().endsWith(".pdf")))
     try {
       const result = await previewMutation.mutateAsync(files)
       const isEmpty = result.items.length === 0 && !result.accounts.some((account) => account.opening)
       if (isEmpty) toast.info("Os extratos não têm lançamentos.")
       setPreview(isEmpty ? null : result)
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Erro ao ler o extrato")
+      setPreview(null)
+      toast.error(err instanceof Error ? err.message : "Erro ao ler o extrato", { duration: 10000 })
     }
   }
 
@@ -119,9 +128,9 @@ export function ImportPage() {
         <CardContent>
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="max-w-xl">
-              <h2 className="font-semibold">Extratos de contas e cartões, em OFX</h2>
+              <h2 className="font-semibold">Extratos de contas e cartões</h2>
               <p className="text-sm text-muted-foreground">
-                Baixe os arquivos no site ou no aplicativo do banco e escolha todos juntos, para o app reconhecer as
+                Prefira OFX, que é mais confiável. Se o banco só oferecer PDF, serve o extrato da conta. Baixe no site ou no aplicativo do banco e escolha todos juntos, para o app reconhecer as
                 transferências entre as suas contas. Você revisa tudo antes de gravar.
               </p>
             </div>
@@ -134,13 +143,33 @@ export function ImportPage() {
               {previewMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileUp className="h-4 w-4" />}
               {preview ? "Trocar arquivos" : "Escolher arquivos"}
               <input
-                type="file" accept=".ofx" multiple className="sr-only"
+                type="file" accept=".ofx,.pdf" multiple className="sr-only"
                 onChange={handleFile} disabled={previewMutation.isPending}
               />
             </label>
           </div>
         </CardContent>
       </Card>
+
+      {unverified.length > 0 && (
+        <Card className="border-amber-500/50">
+          <CardContent>
+            <h2 className="font-semibold">Confira antes de importar</h2>
+            <ul className="mt-1 space-y-1 text-sm">
+              {unverified.map((account) => (
+                <li key={account.id}>
+                  <strong>{account.label}:</strong>{" "}
+                  {account.matches_balance === false
+                    ? "a soma dos lançamentos não chega ao saldo do banco. Algum foi lido errado ou ficou de fora."
+                    : "o PDF não traz saldo suficiente para o app conferir a soma."}
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      )}
+
+      {pdfNeedsHelp && <PdfHelp key={pdfs.map((file) => file.name).join()} files={pdfs} />}
 
       {withOpening.length > 0 && <OpeningFields accounts={withOpening} onChange={updateOpening} />}
 

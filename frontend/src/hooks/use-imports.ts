@@ -10,6 +10,10 @@ export function usePreviewStatements() {
   return useMutation({ mutationFn: (files: File[]) => importsApi.preview(files) })
 }
 
+export function usePdfLayout() {
+  return useMutation({ mutationFn: (file: File) => importsApi.pdfLayout(file) })
+}
+
 export function useConfirmImport() {
   const queryClient = useQueryClient()
   return useMutation({
