@@ -39,6 +39,10 @@ const PAGES: Record<string, PageInfo> = {
     title: "Orçamento",
     subtitle: "Limites mensais por categoria",
   },
+  "/simulator": {
+    title: "Simulador",
+    subtitle: "Teste decisões antes de gastar",
+  },
   "/categories": {
     title: "Categorias",
     subtitle: "Organize seus gastos por categoria",

@@ -25,6 +25,7 @@ import type {
   ExpenseIncreasesResponse 
 } from "@/types/dashboard"
 import type { BudgetOverview } from "@/types/budget"
+import type { CutSuggestion, SimulationRequest, SimulationResponse } from "@/types/simulation"
 import type { InvestmentCreate, InvestmentListResult, InvestmentRead, InvestmentUpdate, InvestmentBulkCreate } from "@/types/investment"
 
 const API_BASE_URL = "/api/v1"
@@ -239,6 +240,18 @@ export const budgetsApi = {
 
   async removeLimit(categoryId: number): Promise<void> {
     await api.delete(`/budgets/${categoryId}`)
+  },
+}
+
+export const simulationsApi = {
+  async run(payload: SimulationRequest): Promise<SimulationResponse> {
+    const response = await api.post<SimulationResponse>("/simulations", payload)
+    return response.data
+  },
+
+  async getSuggestions(): Promise<CutSuggestion[]> {
+    const response = await api.get<CutSuggestion[]>("/simulations/suggestions")
+    return response.data
   },
 }
 
