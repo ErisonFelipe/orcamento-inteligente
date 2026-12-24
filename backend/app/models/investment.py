@@ -7,9 +7,10 @@ from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy import Date, DateTime, Numeric, String, func
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
+from app.models.investment_transfer import InvestmentTransfer
 
 
 class Investment(Base):
@@ -31,6 +32,19 @@ class Investment(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False,
     )
+
+    transfer: Mapped[InvestmentTransfer | None] = relationship(
+        cascade="all, delete-orphan", lazy="selectin", uselist=False
+    )
+
+    @property
+    def from_account(self) -> Decimal:
+        """Quanto deste investimento saiu da conta corrente."""
+        return self.transfer.amount if self.transfer else self.amount
+
+    @from_account.setter
+    def from_account(self, value: Decimal | None) -> None:
+        self.transfer = None if value is None else InvestmentTransfer(amount=value)
 
     def __repr__(self) -> str:
         return f"<Investment id={self.id} name='{self.name}' amount={self.amount}>"

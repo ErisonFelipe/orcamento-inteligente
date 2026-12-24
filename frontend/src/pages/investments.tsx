@@ -5,6 +5,7 @@ import { useForm, useFieldArray } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
 import { formatCurrency, formatDate } from "@/lib/format"
+import type { InvestmentCreate } from "@/types/investment"
 import { investmentsApi } from "@/services/api"
 
 import { Button } from "@/components/ui/button"
@@ -31,6 +32,20 @@ function evaluateMath(expression: string): string {
   return expression
 }
 
+/** Divide um valor na proporção dos pesos, sem perder centavos. */
+function splitProportionally(total: number, weights: number[]): string[] {
+  const sum = weights.reduce((acc, weight) => acc + weight, 0)
+  let previous = 0
+  let accumulated = 0
+  return weights.map((weight) => {
+    accumulated += weight
+    const cents = Math.round((total * 100 * accumulated) / sum)
+    const part = ((cents - previous) / 100).toFixed(2)
+    previous = cents
+    return part
+  })
+}
+
 const investmentSchema = z.object({
   date: z.string().min(1, "Data obrigatória"),
   totalAmount: z.string().min(1, "Valor total obrigatório"),
@@ -53,6 +68,8 @@ export function InvestmentsPage() {
 
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const [editingId, setEditingId] = useState<number | null>(null)
+
+  const [fromAccount, setFromAccount] = useState(true)
 
   const [isBalanceDialogOpen, setIsBalanceDialogOpen] = useState(false)
   const [editingBalanceId, setEditingBalanceId] = useState<number | null>(null)
@@ -91,12 +108,14 @@ export function InvestmentsPage() {
 
   function openCreate() {
     setEditingId(null)
+    setFromAccount(true)
     form.reset({ date: new Date().toISOString().slice(0, 10), totalAmount: "", allocations: [{ name: "", type: "Ações", amount: "" }] })
     setIsDialogOpen(true)
   }
 
   function openEdit(inv: any) {
     setEditingId(inv.id)
+    setFromAccount(Number(inv.from_account) > 0)
     form.reset({ date: inv.date, totalAmount: inv.amount, allocations: [{ name: inv.name, type: inv.type, amount: inv.amount }] })
     setIsDialogOpen(true)
   }
@@ -126,19 +145,40 @@ export function InvestmentsPage() {
 
     try {
       if (editingId) {
+        const amount = evaluateMath(values.allocations[0].amount)
+        const original = items.find((inv) => inv.id === editingId)
+        const transferred = Number(original?.from_account ?? 0)
+        // Mudar o valor do aporte muda na mesma medida o que saiu da conta.
+        const newTransferred = !fromAccount ? 0
+          : transferred > 0 ? Math.max(0, transferred + Number(amount) - Number(original?.amount))
+          : Number(amount)
         await updateMutation.mutateAsync({ 
           id: editingId, 
-          payload: { name: values.allocations[0].name, type: values.allocations[0].type, amount: evaluateMath(values.allocations[0].amount), date: values.date } 
+          payload: { name: values.allocations[0].name, type: values.allocations[0].type, amount, date: values.date, from_account: newTransferred.toFixed(2) } 
         })
         toast.success("Investimento atualizado")
       } else {
         const oldCashItems = items.filter((inv) => inv.name === "Caixa (Não alocado)" || inv.type === "Caixa")
-        const itemsToCreate = values.allocations.map(alloc => ({
-          name: alloc.name, type: alloc.type, amount: evaluateMath(alloc.amount), date: values.date
+        // O caixa que já estava na corretora não sai da conta outra vez.
+        const transferred = oldCashItems.reduce((acc, inv) => acc + Number(inv.from_account), 0)
+          + (fromAccount ? watchTotal : 0)
+        const leftover = remainingCash > 0.01 ? remainingCash : 0
+        // A sobra guarda a origem do dinheiro; o restante vai para os ativos comprados.
+        const leftoverTransferred = Math.min(leftover, transferred)
+        const shares = splitProportionally(
+          transferred - leftoverTransferred,
+          values.allocations.map((alloc) => Number(evaluateMath(alloc.amount))),
+        )
+        const itemsToCreate: InvestmentCreate[] = values.allocations.map((alloc, index) => ({
+          name: alloc.name, type: alloc.type, amount: evaluateMath(alloc.amount), date: values.date,
+          from_account: shares[index],
         }))
 
-        if (remainingCash > 0.01) {
-          itemsToCreate.push({ name: "Caixa (Não alocado)", type: "Caixa", amount: remainingCash.toFixed(2), date: values.date })
+        if (leftover > 0) {
+          itemsToCreate.push({
+            name: "Caixa (Não alocado)", type: "Caixa", amount: leftover.toFixed(2), date: values.date,
+            from_account: leftoverTransferred.toFixed(2),
+          })
         }
 
         if (oldCashItems.length > 0) {
@@ -155,7 +195,7 @@ export function InvestmentsPage() {
   }
 
   function handleDelete(id: number) {
-    if (confirm("Tem certeza que deseja excluir este investimento?")) {
+    if (confirm("Excluir este investimento? O que saiu da conta para ele volta para o saldo.")) {
       deleteMutation.mutate(id, {
         onSuccess: () => toast.success("Investimento excluído"),
         onError: () => toast.error("Erro ao excluir"),
@@ -173,7 +213,7 @@ export function InvestmentsPage() {
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-lg font-semibold">Meus Investimentos</h2>
-          <p className="text-sm text-muted-foreground">Acompanhe seus aportes e o caixa da corretora.</p>
+          <p className="text-sm text-muted-foreground">O aporte sai do saldo em conta e continua no seu patrimônio.</p>
         </div>
         <Button onClick={openCreate} className="gap-2"><Plus className="h-4 w-4" /> Novo Aporte</Button>
       </div>
@@ -211,7 +251,7 @@ export function InvestmentsPage() {
               <div key={inv.id} className="flex flex-col sm:flex-row sm:items-center justify-between p-4 border rounded-lg bg-card group gap-4">
                 <div>
                   <p className="font-medium">{inv.name}</p>
-                  <p className="text-xs text-muted-foreground">{inv.type} · {formatDate(inv.date)}</p>
+                  <p className="text-xs text-muted-foreground">{inv.type} · {formatDate(inv.date)}{Number(inv.from_account) === 0 && " · não saiu da conta"}</p>
                 </div>
                 
                 <div className="flex items-center gap-6">
@@ -321,6 +361,19 @@ export function InvestmentsPage() {
                 ) : null}
               </div>
             )}
+
+            <label className="flex items-start gap-3 text-sm">
+              <input
+                type="checkbox" className="mt-0.5 h-4 w-4 accent-primary"
+                checked={fromAccount} onChange={(e) => setFromAccount(e.target.checked)}
+              />
+              <span>
+                O dinheiro saiu da minha conta corrente
+                <span className="block text-muted-foreground">
+                  Desmarque se você já tinha este investimento antes de usar o app.
+                </span>
+              </span>
+            </label>
 
             <DialogFooter className="pt-4">
               <Button type="button" variant="outline" onClick={() => setIsDialogOpen(false)}>Cancelar</Button>

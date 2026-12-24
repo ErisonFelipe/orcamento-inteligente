@@ -17,6 +17,9 @@ class InvestmentBase(BaseModel):
     amount: Annotated[Decimal, Field(gt=0, max_digits=12, decimal_places=2)]
     current_value: Annotated[Decimal | None, Field(max_digits=12, decimal_places=2)] = None 
     date: datetime.date  # Usando datetime.date para evitar conflito
+    # Quanto saiu da conta corrente. Nulo significa o valor aportado inteiro;
+    # zero, um investimento que já existia antes do app.
+    from_account: Annotated[Decimal | None, Field(ge=0, max_digits=12, decimal_places=2)] = None
 
 
 class InvestmentCreate(InvestmentBase):
@@ -29,6 +32,7 @@ class InvestmentUpdate(BaseModel):
     amount: Annotated[Decimal | None, Field(gt=0, max_digits=12, decimal_places=2)] = None
     current_value: Annotated[Decimal | None, Field(max_digits=12, decimal_places=2)] = None
     date: datetime.date | None = None  # Usando datetime.date aqui também
+    from_account: Annotated[Decimal | None, Field(ge=0, max_digits=12, decimal_places=2)] = None
 
 
 class InvestmentRead(InvestmentBase):
