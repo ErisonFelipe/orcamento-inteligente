@@ -1,0 +1,28 @@
+# SITE_ADDRESS com um domínio (orcamento.exemplo.com) liga o HTTPS automático.
+# Com ":80", atende só HTTP: use apenas atrás de um túnel, como o Tailscale.
+{$SITE_ADDRESS::80} {
+	encode
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy same-origin
+		-Server
+	}
+
+	handle /api/* {
+		request_body {
+			max_size 2MB
+		}
+		reverse_proxy backend:8000
+	}
+
+	handle {
+		root * /srv
+		# O navegador confere a versão nova do app a cada visita. Os arquivos em
+		# /assets mudam de nome a cada versão e dispensam isso.
+		@app not path /assets/*
+		header @app Cache-Control no-cache
+		try_files {path} /index.html
+		file_server
+	}
+}

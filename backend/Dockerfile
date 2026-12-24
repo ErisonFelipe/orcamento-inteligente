@@ -1,30 +1,10 @@
-# Estágio 1: Compilação (onde o gcc é instalado)
-FROM python:3.10-slim AS builder
-
-WORKDIR /app
-
-# Instala dependências de sistema apenas para compilar
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    libpq-dev gcc \
-    && rm -rf /var/lib/apt/lists/*
-
-COPY requirements.txt .
-
-# Baixa e compila as dependências em formato de "wheels"
-RUN pip wheel --no-cache-dir --no-deps --wheel-dir /app/wheels -r requirements.txt
-
-# Estágio 2: Execução (imagem final leve)
+# Todas as dependências têm pacote pronto (wheel), então não é preciso compilar.
 FROM python:3.10-slim
 
 WORKDIR /app
 
-# Copia apenas os wheels gerados no estágio 1
-COPY --from=builder /app/wheels /wheels
-COPY --from=builder /app/requirements.txt .
-
-# Instala a partir dos wheels locais e limpa o cache
-RUN pip install --no-cache /wheels/* \
-    && rm -rf /wheels
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 

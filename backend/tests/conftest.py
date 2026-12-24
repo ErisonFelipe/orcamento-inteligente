@@ -9,7 +9,7 @@ import os
 # sobre o .env, então nem por acidente os dados reais são alcançados.
 os.environ.update(
     DB_USER="teste", DB_PASSWORD="teste", DB_HOST="banco-de-teste.invalid",
-    DB_NAME="teste", DEBUG="False",
+    DB_NAME="teste", DEBUG="False", APP_ENV="development", APP_PASSWORD="",
 )
 
 from datetime import date

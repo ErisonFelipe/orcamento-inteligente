@@ -1,37 +1,70 @@
-version: '3.8'
-
+# As senhas e o endereço vêm do arquivo .env desta pasta (veja .env.example).
 services:
   db:
     image: postgres:15-alpine
     environment:
       POSTGRES_USER: orcamento_user
-      POSTGRES_PASSWORD: sua_senha_segura_aqui
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?defina DB_PASSWORD no arquivo .env}
       POSTGRES_DB: orcamento_db
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U orcamento_user -d orcamento_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
     restart: always
 
   backend:
     build: ./backend
     depends_on:
-      - db
+      db:
+        condition: service_healthy
     environment:
-      - DB_USER=orcamento_user
-      - DB_PASSWORD=sua_senha_segura_aqui
-      - DB_HOST=db
-      - DB_PORT=5432
-      - DB_NAME=orcamento_db
-      - APP_ENV=production
-      - DEBUG=False
+      DB_USER: orcamento_user
+      DB_PASSWORD: ${DB_PASSWORD:?defina DB_PASSWORD no arquivo .env}
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: orcamento_db
+      APP_ENV: production
+      APP_PASSWORD: ${APP_PASSWORD:?defina APP_PASSWORD no arquivo .env}
+      DEBUG: "False"
+      # Sem isto, o "hoje" do app vira amanhã às 21h de Brasília.
+      TZ: America/Sao_Paulo
     restart: always
 
   frontend:
     build: ./frontend
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
     ports:
-      - "80:80"
+      - "${BIND_ADDRESS:-127.0.0.1}:80:80"
+      - "${BIND_ADDRESS:-127.0.0.1}:443:443"
+    volumes:
+      # Guarda os certificados HTTPS entre reinícios.
+      - caddy_data:/data
     depends_on:
       - backend
     restart: always
 
+  # Uma cópia por dia em ./backups; as com mais de 14 dias são apagadas.
+  backup:
+    image: postgres:15-alpine
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGUSER: orcamento_user
+      PGPASSWORD: ${DB_PASSWORD:?defina DB_PASSWORD no arquivo .env}
+      PGDATABASE: orcamento_db
+      TZ: America/Sao_Paulo
+    volumes:
+      - ./backups:/backups
+      - ./scripts/backup.sh:/backup.sh:ro
+    entrypoint: ["sh", "/backup.sh"]
+    restart: always
+
 volumes:
   pgdata:
+  caddy_data:

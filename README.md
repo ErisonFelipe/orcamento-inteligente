@@ -168,6 +168,10 @@ Todas as telas usam o mesmo motor (`backend/app/services/projection.py`). Cada m
 
 Despesas parceladas param na última parcela. Receitas recorrentes continuam depois da última repetição.
 
+## 🌐 Usar em qualquer lugar
+
+O passo a passo para publicar com senha, HTTPS e cópia diária do banco está em [docs/publicar.md](docs/publicar.md).
+
 ## 🧪 Testes
 
 ```bash

@@ -6,7 +6,6 @@ from contextlib import asynccontextmanager
 from typing import Annotated
 
 from fastapi import Depends, FastAPI
-from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -20,7 +19,11 @@ import app.models
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # === STARTUP ===
-    Base.metadata.create_all(bind=engine)
+    with engine.begin() as connection:
+        # A API roda em mais de um processo, e todos passam por aqui. A trava
+        # evita que dois tentem criar a mesma tabela ao mesmo tempo.
+        connection.execute(text("SELECT pg_advisory_xact_lock(20261224)"))
+        Base.metadata.create_all(bind=connection)
     print(f"[startup] Tabelas garantidas: {list(Base.metadata.tables.keys())}")
     
     print("[startup] Verificando modelo de IA...")
@@ -50,20 +53,9 @@ app = FastAPI(
         "e orçamentos com insights automáticos."
     ),
     lifespan=lifespan,
-    docs_url="/docs",
-    redoc_url="/redoc",
-)
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173", 
-        "http://127.0.0.1:5173",
-        "*" 
-    ],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    docs_url="/docs" if settings.APP_ENV == "development" else None,
+    redoc_url="/redoc" if settings.APP_ENV == "development" else None,
+    openapi_url="/openapi.json" if settings.APP_ENV == "development" else None,
 )
 
 app.include_router(api_router, prefix="/api/v1")

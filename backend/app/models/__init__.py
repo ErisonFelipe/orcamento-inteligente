@@ -8,5 +8,6 @@ from app.models.transaction import Transaction, TransactionType
 from app.models.investment import Investment
 from app.models.budget import Budget
 from app.models.imported_transaction import ImportedTransaction
+from app.models.login_failure import LoginFailure
 
-__all__ = ["Category", "Transaction", "TransactionType", "Investment", "Budget", "ImportedTransaction"]
+__all__ = ["Category", "Transaction", "TransactionType", "Investment", "Budget", "ImportedTransaction", "LoginFailure"]
