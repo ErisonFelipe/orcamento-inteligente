@@ -16,6 +16,7 @@ from app.schemas.statement import (
     ImportRequest, ImportResult, OpeningSuggestion, StatementAccount, StatementItem, StatementPreview,
 )
 from app.services.categorizer import categorizer
+from app.services.description import split
 from app.services.ofx import Statement, StatementEntry
 
 # Diferença aceita entre duas datas do mesmo fato: a digitada e a do banco, ou
@@ -45,9 +46,9 @@ def _manual_transactions(db: Session, entries: list[StatementEntry]) -> list[Tra
 
 
 def _category_finder(db: Session):
-    """Categoria já usada para a mesma descrição; se não houver, a sugestão da IA."""
+    """Categoria já usada para o mesmo título; se não houver, a sugestão da IA."""
     history = {
-        (row.type, row.description.lower()): row.category_id
+        (row.type, split(row.description)[0].lower()): row.category_id
         for row in db.execute(
             select(Transaction.type, Transaction.description, Transaction.category_id)
             .where(Transaction.category_id.isnot(None))
@@ -57,7 +58,7 @@ def _category_finder(db: Session):
     valid_ids = set(db.scalars(select(Category.id)))
 
     def find(type_: TransactionType, description: str) -> int | None:
-        known = history.get((type_, description.lower()))
+        known = history.get((type_, split(description)[0].lower()))
         if known is not None:
             return known
         # O modelo salvo pode citar uma categoria que já foi excluída.

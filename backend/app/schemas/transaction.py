@@ -46,6 +46,9 @@ class TransactionUpdate(BaseModel):
 class TransactionRead(TransactionBase):
     """Resposta das rotas GET /transactions."""
     id: int
+    title: str
+    detail: str | None
+    own_transfer: bool
     created_at: datetime
     updated_at: datetime
     

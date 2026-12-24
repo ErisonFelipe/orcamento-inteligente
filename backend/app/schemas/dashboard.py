@@ -73,6 +73,7 @@ class ProjectionMonth(BaseModel):
 class ProjectionResponse(BaseModel):
     current_balance: Decimal
     average_monthly_net: Decimal
+    history_months: int  # meses completos em que as médias se baseiam
     projection: list[ProjectionMonth]
     
 class RecurringExpense(BaseModel):

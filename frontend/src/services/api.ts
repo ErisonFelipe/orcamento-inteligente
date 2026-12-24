@@ -17,16 +17,12 @@ import type {
 import type { 
   DashboardSummary, 
   AnnualWealthSummary, 
-  CashflowForecast, 
   ProjectionResponse, 
-  RecurringExpensesResponse, 
-  IncomeSimulationResponse,
-  InsightsResponse,
-  ExpenseIncreasesResponse 
 } from "@/types/dashboard"
 import type { BudgetOverview } from "@/types/budget"
 import type { CutSuggestion, SimulationRequest, SimulationResponse } from "@/types/simulation"
 import type { ImportItem, ImportResult, Opening, StatementPreview } from "@/types/statement"
+import type { OrganizeOverview } from "@/types/organize"
 import type { BalanceItemWrite, BalanceSheet } from "@/types/balance"
 import type { InvestmentCreate, InvestmentListResult, InvestmentRead, InvestmentUpdate, InvestmentBulkCreate } from "@/types/investment"
 
@@ -219,37 +215,11 @@ export const dashboardApi = {
     return response.data
   },
 
-  async getCashflow(months: number = 6): Promise<CashflowForecast> {
-    const response = await api.get<CashflowForecast>("/dashboard/cashflow", {
-      params: { months }
-    })
-    return response.data
-  },
-
   async getProjection(): Promise<ProjectionResponse> {
     const response = await api.get<ProjectionResponse>("/dashboard/projection")
     return response.data
   },
 
-  async getRecurringExpenses(): Promise<RecurringExpensesResponse> {
-    const response = await api.get<RecurringExpensesResponse>("/dashboard/recurring-expenses")
-    return response.data
-  },
-
-  async getInsights(month: number, year: number): Promise<InsightsResponse> {
-    const response = await api.get<InsightsResponse>("/dashboard/insights", { params: { month, year } })
-    return response.data
-  },
-
-  async simulateIncome(simulated_income: number): Promise<IncomeSimulationResponse> {
-    const response = await api.post<IncomeSimulationResponse>("/dashboard/simulate-income", { simulated_income })
-    return response.data
-  },
-
-  async getExpenseIncreases(month: number, year: number): Promise<ExpenseIncreasesResponse> {
-    const response = await api.get<ExpenseIncreasesResponse>("/dashboard/expense-increases", { params: { month, year } })
-    return response.data
-  },
 }
 
 export const budgetsApi = {
@@ -315,6 +285,29 @@ export const importsApi = {
 
   async deleteOpening(accountId: string): Promise<void> {
     await api.delete(`/imports/openings/${accountId}`)
+  },
+}
+
+export const organizeApi = {
+  async getOverview(): Promise<OrganizeOverview> {
+    const response = await api.get<OrganizeOverview>("/organize")
+    return response.data
+  },
+
+  async categorize(transaction_ids: number[], category_id: number): Promise<void> {
+    await api.post("/organize/categories", { transaction_ids, category_id })
+  },
+
+  async addOwnName(name: string): Promise<void> {
+    await api.post("/organize/own-names", { name })
+  },
+
+  async deleteOwnName(name: string): Promise<void> {
+    await api.delete(`/organize/own-names/${encodeURIComponent(name)}`)
+  },
+
+  async setCash(amount: string): Promise<void> {
+    await api.put("/organize/cash", { amount })
   },
 }
 

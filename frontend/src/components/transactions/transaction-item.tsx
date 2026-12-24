@@ -1,5 +1,6 @@
 import {
   ArrowDownRight,
+  ArrowLeftRight,
   ArrowUpRight,
   Pencil,
   Trash2,
@@ -33,7 +34,9 @@ export function TransactionItem({ transaction }: TransactionItemProps) {
   const deleteMutation = useDeleteTransaction()
   const { openEdit } = useTransactionDialog()
   const isIncome = transaction.type === "income"
-  const Icon = isIncome ? ArrowUpRight : ArrowDownRight
+  const isOwn = transaction.own_transfer
+  const Icon = isOwn ? ArrowLeftRight : isIncome ? ArrowUpRight : ArrowDownRight
+  const tone = isOwn ? "text-muted-foreground" : isIncome ? "text-income" : "text-expense"
 
   function handleDelete() {
     deleteMutation.mutate(transaction.id, {
@@ -54,26 +57,29 @@ export function TransactionItem({ transaction }: TransactionItemProps) {
         <div
           className={cn(
             "flex h-10 w-10 shrink-0 items-center justify-center rounded-full",
-            isIncome ? "bg-income/10 text-income" : "bg-expense/10 text-expense",
+            tone, isOwn ? "bg-muted" : isIncome ? "bg-income/10" : "bg-expense/10",
           )}
         >
           <Icon className="h-5 w-5" />
         </div>
         <div className="min-w-0 flex flex-col">
-          <p className="truncate font-medium font-heading">{transaction.description}</p>
+          <p className="truncate font-medium font-heading" title={transaction.description}>{transaction.title}</p>
           
-          {/* Categoria como Badge (Esconde no mobile para não quebrar) */}
-          <div className="hidden md:flex mt-1">
-            {transaction.category ? (
+          {/* Como o dinheiro se moveu + categoria */}
+          <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
+            {transaction.detail && <span className="truncate">{transaction.detail}</span>}
+            {isOwn ? (
+              <span className="shrink-0">Entre suas contas</span>
+            ) : transaction.category ? (
               <Badge 
                 variant="outline" 
-                className="text-[10px] px-1.5 py-0 h-4 border-0" 
+                className="shrink-0 text-[10px] px-1.5 py-0 h-4 border-0" 
                 style={{ backgroundColor: `${transaction.category.color}20`, color: transaction.category.color }}
               >
                 {transaction.category.name}
               </Badge>
             ) : (
-              <Badge variant="secondary" className="text-[10px] px-1.5 py-0 h-4">
+              <Badge variant="secondary" className="shrink-0 text-[10px] px-1.5 py-0 h-4">
                 Sem categoria
               </Badge>
             )}
@@ -91,7 +97,7 @@ export function TransactionItem({ transaction }: TransactionItemProps) {
         <p
           className={cn(
             "shrink-0 text-right font-semibold font-heading",
-            isIncome ? "text-income" : "text-expense",
+            tone,
           )}
         >
           {isIncome ? "+" : "-"} {formatCurrency(transaction.amount)}
@@ -119,7 +125,7 @@ export function TransactionItem({ transaction }: TransactionItemProps) {
             <AlertDialogHeader>
               <AlertDialogTitle>Excluir transação?</AlertDialogTitle>
               <AlertDialogDescription>
-                "{transaction.description}" será removida permanentemente.
+                "{transaction.title}" será removida permanentemente.
                 Esta ação não pode ser desfeita.
               </AlertDialogDescription>
             </AlertDialogHeader>

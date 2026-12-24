@@ -24,6 +24,8 @@ export function invalidateFinancialData(queryClient: QueryClient) {
   queryClient.invalidateQueries({ queryKey: ["dashboard"] })
   queryClient.invalidateQueries({ queryKey: ["budgets"] })
   queryClient.invalidateQueries({ queryKey: ["balance"] })
+  queryClient.invalidateQueries({ queryKey: ["organize"] })
+  queryClient.invalidateQueries({ queryKey: ["openings"] })
 }
 
 export function useTransactions(filters: TransactionFilters = {}) {

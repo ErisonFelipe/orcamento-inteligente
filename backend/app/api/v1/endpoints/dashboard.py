@@ -48,7 +48,9 @@ Today = Annotated[date, Depends(get_today)]
 
 
 def load_entries(db: Session) -> list[Entry]:
-    stmt = select(Transaction.description, Transaction.amount, Transaction.type, Transaction.date)
+    stmt = select(Transaction.description, Transaction.amount, Transaction.type, Transaction.date).where(
+        ~Transaction.own_transfer
+    )
     return [
         Entry(description=row.description, amount=row.amount, type=row.type, date=row.date)
         for row in db.execute(stmt)
@@ -98,7 +100,7 @@ def get_dashboard_summary(
         )
         .select_from(Transaction)
         .outerjoin(Category, Transaction.category_id == Category.id)
-        .where(Transaction.type == TransactionType.EXPENSE)
+        .where(Transaction.type == TransactionType.EXPENSE, ~Transaction.own_transfer)
         .where(Transaction.date >= first_day)
         .where(Transaction.date <= last_day)
         .group_by(Category.id, Category.name, Category.color)
@@ -116,6 +118,7 @@ def get_dashboard_summary(
             func.sum(case((Transaction.type == TransactionType.INCOME, Transaction.amount), else_=0)).label("income"),
             func.sum(case((Transaction.type == TransactionType.EXPENSE, Transaction.amount), else_=0)).label("expense")
         )
+        .where(~Transaction.own_transfer)
         .where(Transaction.date >= first_day)
         .where(Transaction.date <= last_day)
     )
@@ -130,6 +133,7 @@ def get_dashboard_summary(
             func.sum(case((Transaction.type == TransactionType.INCOME, Transaction.amount), else_=0)).label("income"),
             func.sum(case((Transaction.type == TransactionType.EXPENSE, Transaction.amount), else_=0)).label("expense")
         )
+        .where(~Transaction.own_transfer)
         .group_by(month_col).order_by(month_col.asc())
     )
     history_result = db.execute(stmt_history).all()
@@ -147,7 +151,7 @@ def get_dashboard_summary(
         month_forecast = project(load_entries(db), today, months=0).current_month
         current_expense = db.scalar(
             select(func.sum(Transaction.amount))
-            .where(Transaction.type == TransactionType.EXPENSE)
+            .where(Transaction.type == TransactionType.EXPENSE, ~Transaction.own_transfer)
             .where(Transaction.date >= first_day)
             .where(Transaction.date <= today)
         ) or Decimal(0)
@@ -241,6 +245,7 @@ def to_projection_response(projection: Projection, average_income: Decimal, aler
     return ProjectionResponse(
         current_balance=projection.current_balance,
         average_monthly_net=average_income - projection.average_expense,
+        history_months=projection.history_months,
         projection=[
             ProjectionMonth(
                 month=m.label, projected_balance=m.balance,
@@ -290,7 +295,7 @@ def get_recurring_expenses(
             Category.color.label("category_color")
         )
         .outerjoin(Category, Transaction.category_id == Category.id)
-        .where(Transaction.type == TransactionType.EXPENSE)
+        .where(Transaction.type == TransactionType.EXPENSE, ~Transaction.own_transfer)
         .where(Transaction.date >= start_date)
         .where(Transaction.date <= today)
         .group_by(func.lower(Transaction.description), Category.name, Category.color)
@@ -352,7 +357,7 @@ def get_insights(
     stmt_current = (
         select(Category.name, func.sum(Transaction.amount).label("total"))
         .select_from(Transaction).join(Category, Transaction.category_id == Category.id)
-        .where(Transaction.type == TransactionType.EXPENSE)
+        .where(Transaction.type == TransactionType.EXPENSE, ~Transaction.own_transfer)
         .where(Transaction.date >= first_day_current).where(Transaction.date <= last_day_current)
         .group_by(Category.name)
     )
@@ -362,7 +367,7 @@ def get_insights(
     stmt_prev = (
         select(Category.name, func.sum(Transaction.amount).label("total"))
         .select_from(Transaction).join(Category, Transaction.category_id == Category.id)
-        .where(Transaction.type == TransactionType.EXPENSE)
+        .where(Transaction.type == TransactionType.EXPENSE, ~Transaction.own_transfer)
         .where(Transaction.date >= first_day_prev).where(Transaction.date <= last_day_prev)
         .group_by(Category.name)
     )
@@ -448,7 +453,7 @@ def get_expense_increases(
     stmt_current = (
         select(Category.name, Category.color, func.sum(Transaction.amount).label("total"))
         .select_from(Transaction).join(Category, Transaction.category_id == Category.id)
-        .where(Transaction.type == TransactionType.EXPENSE)
+        .where(Transaction.type == TransactionType.EXPENSE, ~Transaction.own_transfer)
         .where(Transaction.date >= first_day_current).where(Transaction.date <= last_day_current)
         .group_by(Category.name, Category.color)
     )
@@ -458,7 +463,7 @@ def get_expense_increases(
     stmt_prev = (
         select(Category.name, func.sum(Transaction.amount).label("total"))
         .select_from(Transaction).join(Category, Transaction.category_id == Category.id)
-        .where(Transaction.type == TransactionType.EXPENSE)
+        .where(Transaction.type == TransactionType.EXPENSE, ~Transaction.own_transfer)
         .where(Transaction.date >= first_day_prev).where(Transaction.date <= last_day_prev)
         .group_by(Category.name)
     )
