@@ -21,6 +21,12 @@ export interface TransactionUpdate {
 export interface TransactionRead {
   id: number;
   description: string;
+  /** Quem ou o quê, sem os dados bancários da descrição. */
+  title: string;
+  /** Como o dinheiro se moveu, por exemplo "Pix enviado". */
+  detail: string | null;
+  /** Dinheiro trocando de conta do mesmo dono: não é receita nem despesa. */
+  own_transfer: boolean;
   amount: string;
   type: TransactionType;
   category_id: number | null;

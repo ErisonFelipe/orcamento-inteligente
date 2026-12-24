@@ -12,6 +12,8 @@ import {
 } from "@/components/ui/select"
 import type { TransactionFilters, TransactionType } from "@/types/transaction"
 
+const TYPE_LABELS = { all: "Todas", income: "Receitas", expense: "Despesas" }
+
 type TransactionsFiltersProps = {
   filters: TransactionFilters
   onChange: (filters: TransactionFilters) => void
@@ -49,7 +51,7 @@ export function TransactionsFilters({
           }}
         >
           <SelectTrigger id="filter-type" className="h-9">
-            <SelectValue placeholder="Todas" />
+            <SelectValue>{TYPE_LABELS[filters.type ?? "all"]}</SelectValue>
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Todas</SelectItem>

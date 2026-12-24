@@ -23,6 +23,10 @@ const PAGES: Record<string, PageInfo> = {
     title: "Transações",
     subtitle: "Gerencie suas receitas e despesas",
   },
+  "/organize": {
+    title: "Organizar",
+    subtitle: "Diga ao app o que é cada gasto",
+  },
   "/import": {
     title: "Importar extrato",
     subtitle: "Traga os lançamentos do seu banco",
@@ -40,8 +44,8 @@ const PAGES: Record<string, PageInfo> = {
     subtitle: "Seu balanço: o que você tem, menos o que deve",
   },
   "/dashboard": {
-    title: "Dashboard",
-    subtitle: "Visão geral das suas finanças",
+    title: "Início",
+    subtitle: "Quanto você tem e para onde o dinheiro foi",
   },
   "/budgets": {
     title: "Orçamento",

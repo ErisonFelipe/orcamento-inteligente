@@ -139,8 +139,8 @@ export function TransactionsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between items-center gap-4">
-        <div className="w-full sm:w-auto flex items-center gap-4">
+      <div className="flex flex-col gap-4">
+        <div className="flex items-center justify-between gap-4">
           <MonthSelector 
             month={currentDate.month} 
             year={currentDate.year} 
@@ -149,9 +149,9 @@ export function TransactionsPage() {
           
           {/* MODAL CONTROLADO PELO ESTADO */}
           <AlertDialog open={isClearDialogOpen} onOpenChange={setIsClearDialogOpen}>
-            <AlertDialogTrigger className="inline-flex items-center justify-center gap-2 rounded-md text-sm font-medium transition-colors bg-destructive text-destructive-foreground hover:bg-destructive/90 h-9 px-3 hidden sm:flex disabled:opacity-50">
+            <AlertDialogTrigger className="inline-flex items-center justify-center gap-2 rounded-md text-sm font-medium transition-colors text-muted-foreground hover:bg-destructive/10 hover:text-destructive h-9 px-3 hidden sm:flex disabled:opacity-50">
               {clearAllMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
-              Excluir Tudo
+              Excluir todas
             </AlertDialogTrigger>
             <AlertDialogContent>
               <AlertDialogHeader>

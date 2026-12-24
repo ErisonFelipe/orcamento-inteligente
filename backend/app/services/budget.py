@@ -40,7 +40,7 @@ def load_expenses_by_category(db: Session) -> dict[int | None, list[Entry]]:
         select(
             Transaction.category_id, Transaction.description, Transaction.amount,
             Transaction.type, Transaction.date,
-        ).where(Transaction.type == TransactionType.EXPENSE)
+        ).where(Transaction.type == TransactionType.EXPENSE, ~Transaction.own_transfer)
     )
     by_category: dict[int | None, list[Entry]] = defaultdict(list)
     for row in rows:

@@ -16,7 +16,7 @@ export function TransactionsSummary({ income, expense, balance }: TransactionsSu
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       <Card className="transition-shadow hover:shadow-md">
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-          <CardTitle className="text-sm font-medium text-muted-foreground">Saldo</CardTitle>
+          <CardTitle className="text-sm font-medium text-muted-foreground">Resultado</CardTitle>
           <Wallet className={cn("h-4 w-4", isNegative ? "text-expense" : "text-muted-foreground")} />
         </CardHeader>
         <CardContent>

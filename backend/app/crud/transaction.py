@@ -54,8 +54,8 @@ def get_multi(
     total = db.scalar(select(func.count()).select_from(items_query.subquery())) or 0
 
     # 3. Query separada para os totais (segura contra bugs de subquery)
-    income_query = select(func.sum(Transaction.amount)).where(Transaction.type == TransactionType.INCOME)
-    expense_query = select(func.sum(Transaction.amount)).where(Transaction.type == TransactionType.EXPENSE)
+    income_query = select(func.sum(Transaction.amount)).where(Transaction.type == TransactionType.INCOME, ~Transaction.own_transfer)
+    expense_query = select(func.sum(Transaction.amount)).where(Transaction.type == TransactionType.EXPENSE, ~Transaction.own_transfer)
 
     # Aplica os mesmos filtros de data e categoria
     if date_from is not None:

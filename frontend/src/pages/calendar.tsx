@@ -92,8 +92,8 @@ export function CalendarPage() {
                 {selectedTransactions.map(t => (
                   <div key={t.id} className="flex justify-between items-center p-3 border rounded-lg bg-muted/20">
                     <div>
-                      <p className="font-medium">{t.description}</p>
-                      <p className="text-xs text-muted-foreground">{t.category?.name || "Sem categoria"}</p>
+                      <p className="font-medium" title={t.description}>{t.title}</p>
+                      <p className="text-xs text-muted-foreground">{t.own_transfer ? "Entre suas contas" : t.category?.name || "Sem categoria"}</p>
                     </div>
                     <p className={`font-bold ${t.type === "income" ? "text-income" : "text-expense"}`}>
                       {t.type === "income" ? "+" : "-"} {formatCurrency(t.amount)}

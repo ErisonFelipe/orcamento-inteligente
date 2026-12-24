@@ -30,6 +30,8 @@ from decimal import Decimal
 from app.models.transaction import TransactionType
 
 HISTORY_MONTHS = 3
+# Histórico que começa depois deste dia deixa o primeiro mês incompleto.
+PARTIAL_MONTH_DAY = 7
 ZERO = Decimal(0)
 CENT = Decimal("0.01")
 SERIES_SUFFIX = re.compile(r"\s*\(\d+/\d+\)\s*$")
@@ -88,6 +90,8 @@ class Projection:
     average_expense: Decimal
     # Parte da média que é conta mensal ou parcela, difícil de cortar.
     fixed_expense: Decimal
+    # Meses completos usados nas médias. Zero se só há o mês atual.
+    history_months: int
     # Mês atual inteiro: realizado + lançado + o que ainda é esperado.
     current_month: MonthForecast
     # Meses seguintes ao atual.
@@ -104,13 +108,18 @@ def _total(entries: Iterable[Entry], type_: TransactionType) -> Decimal:
 
 def _build_habits(
     past: list[Entry], today: date, history_start: date | None
-) -> tuple[dict[tuple[TransactionType, str], Habit], Decimal, Decimal, Decimal]:
-    """Devolve os hábitos e as médias mensais: receita, despesa e despesa fixa."""
+) -> tuple[dict[tuple[TransactionType, str], Habit], Decimal, Decimal, Decimal, int]:
+    """Devolve os hábitos, as médias mensais (receita, despesa, despesa fixa) e os meses usados."""
     if not past:
-        return {}, ZERO, ZERO, ZERO
+        return {}, ZERO, ZERO, ZERO, 0
 
     current = _month_index(today)
-    first = _month_index(history_start or min(e.date for e in past))
+    beginning = history_start or min(e.date for e in past)
+    first = _month_index(beginning)
+    # Um extrato que começa no meio do mês mostra só parte dele. Se houver outro
+    # mês completo, esse pedaço distorceria a média.
+    if beginning.day > PARTIAL_MONTH_DAY and first < current - 1:
+        first += 1
     start = max(first, current - HISTORY_MONTHS)
 
     # Sem nenhum mês completo no histórico, o mês atual é tudo o que temos.
@@ -156,6 +165,7 @@ def _build_habits(
         _total(window, INCOME) / n_months,
         _total(window, EXPENSE) / n_months,
         fixed,
+        0 if only_current else n_months,
     )
 
 
@@ -219,7 +229,7 @@ def project(
     for entry in entries:
         by_month[_month_index(entry.date)].append(entry)
 
-    habits, average_income, average_expense, fixed_expense = _build_habits(
+    habits, average_income, average_expense, fixed_expense, history_months = _build_habits(
         past, today, history_start
     )
     current_balance = _total(past, INCOME) - _total(past, EXPENSE) + balance_offset
@@ -281,6 +291,7 @@ def project(
         average_income=average_income.quantize(CENT),
         average_expense=average_expense.quantize(CENT),
         fixed_expense=fixed_expense.quantize(CENT),
+        history_months=history_months,
         current_month=current_month,
         months=result,
     )

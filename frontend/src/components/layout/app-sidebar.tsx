@@ -1,6 +1,7 @@
 import {
   ArrowLeftRight,
   LayoutDashboard,
+  ListChecks,
   FileUp,
   FlaskConical,
   Settings,
@@ -21,17 +22,38 @@ type NavItem = {
   icon: React.ComponentType<{ className?: string }>
 }
 
-const navItems: NavItem[] = [
-  { label: "Transações", to: "/transactions", icon: ArrowLeftRight },
-  { label: "Importar extrato", to: "/import", icon: FileUp },
-  { label: "Calendário", to: "/calendar", icon: CalendarDays },
-  { label: "Investimentos", to: "/investments", icon: TrendingUp },
-  { label: "Patrimônio", to: "/wealth", icon: Landmark },
-  { label: "Dashboard", to: "/dashboard", icon: LayoutDashboard },
-  { label: "Orçamento", to: "/budgets", icon: Target },
-  { label: "Simulador", to: "/simulator", icon: FlaskConical },
-  { label: "Categorias", to: "/categories", icon: Tags },
-  { label: "Configurações", to: "/settings", icon: Settings },
+const navGroups: { title: string | null; items: NavItem[] }[] = [
+  {
+    title: null,
+    items: [
+      { label: "Início", to: "/dashboard", icon: LayoutDashboard },
+      { label: "Transações", to: "/transactions", icon: ArrowLeftRight },
+      { label: "Patrimônio", to: "/wealth", icon: Landmark },
+    ],
+  },
+  {
+    title: "Seus dados",
+    items: [
+      { label: "Importar extrato", to: "/import", icon: FileUp },
+      { label: "Organizar", to: "/organize", icon: ListChecks },
+      { label: "Investimentos", to: "/investments", icon: TrendingUp },
+    ],
+  },
+  {
+    title: "Planejar",
+    items: [
+      { label: "Orçamento", to: "/budgets", icon: Target },
+      { label: "Simulador", to: "/simulator", icon: FlaskConical },
+      { label: "Calendário", to: "/calendar", icon: CalendarDays },
+    ],
+  },
+  {
+    title: "Ajustes",
+    items: [
+      { label: "Categorias", to: "/categories", icon: Tags },
+      { label: "Configurações", to: "/settings", icon: Settings },
+    ],
+  },
 ]
 
 // 1. Componente com o conteúdo interno da sidebar (reutilizável)
@@ -50,28 +72,33 @@ export function SidebarContent({ onItemClick }: { onItemClick?: () => void }) {
       </div>
 
       {/* Navegação */}
-      <nav className="flex-1 space-y-1 p-4">
-        {navItems.map((item) => {
-          const Icon = item.icon
-          return (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              onClick={onItemClick}
-              className={({ isActive }) =>
-                cn(
-                  "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
-                  isActive
-                    ? "bg-primary/10 text-primary"
-                    : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
-                )
-              }
-            >
-              <Icon className="h-4 w-4" />
-              {item.label}
-            </NavLink>
-          )
-        })}
+      <nav className="flex-1 space-y-5 overflow-y-auto p-4">
+        {navGroups.map((group) => (
+          <div key={group.title ?? "main"} className="space-y-1">
+            {group.title && <p className="px-3 pb-1 text-xs font-medium text-muted-foreground">{group.title}</p>}
+            {group.items.map((item) => {
+              const Icon = item.icon
+              return (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  onClick={onItemClick}
+                  className={({ isActive }) =>
+                    cn(
+                      "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                      isActive
+                        ? "bg-primary/10 text-primary"
+                        : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
+                    )
+                  }
+                >
+                  <Icon className="h-4 w-4" />
+                  {item.label}
+                </NavLink>
+              )
+            })}
+          </div>
+        ))}
       </nav>
 
       {/* Rodapé */}

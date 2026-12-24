@@ -4,11 +4,13 @@ from enum import Enum
 from typing import TYPE_CHECKING
 
 from sqlalchemy import (
-    Date, DateTime, Enum as SQLEnum, ForeignKey, Numeric, String, func
+    Date, DateTime, Enum as SQLEnum, ForeignKey, Numeric, String, exists, func
 )
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, column_property, mapped_column, relationship
 
 from app.db.base import Base
+from app.models.own_name import OwnName
+from app.services.description import split
 
 # Evita import circular: só importa o tipo Category na checagem do TS/Pylance
 if TYPE_CHECKING:
@@ -48,6 +50,12 @@ class Transaction(Base):
     
     date: Mapped[date] = mapped_column(Date, nullable=False)
 
+    # Dinheiro trocando de conta do mesmo dono (veja OwnName). Conta no saldo,
+    # mas não como receita nem despesa.
+    own_transfer: Mapped[bool] = column_property(
+        exists().where(func.lower(description).contains(OwnName.name))
+    )
+
     # --- Auditoria ---
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False,
@@ -62,6 +70,14 @@ class Transaction(Base):
     category: Mapped["Category | None"] = relationship(
         back_populates="transactions"
     )
+
+    @property
+    def title(self) -> str:
+        return split(self.description)[0]
+
+    @property
+    def detail(self) -> str | None:
+        return split(self.description)[1]
 
     def __repr__(self) -> str:
         return (

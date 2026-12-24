@@ -71,9 +71,14 @@ O **Orçamento Inteligente** vai além de um simples caderno de gastos. Ele foi 
   - Ativo menos passivo. Saldo, investimentos e parcelas a vencer entram sozinhos; bens e outras dívidas são cadastrados.
   - Cada bem ou dívida informa quanto põe ou tira do bolso por mês.
   - Veredito: rico é quem tem patrimônio líquido de 25 anos das despesas médias atuais.
-- **Dashboard e IA:**
-  - Gráficos de evolução mensal e despesas por categoria.
-  - Previsão de saldo para o fim do mês com base no ritmo de gastos.
+- **Organizar:**
+  - Categoriza de uma vez todas as transações com a mesma pessoa ou loja. Os próximos extratos aprendem a escolha.
+  - Transações que citam o nome do dono das contas viram transferência: mexem no saldo, mas não são receita nem despesa.
+  - Mostra só o nome de quem recebeu ou pagou. A descrição completa do banco continua gravada.
+- **Início e IA:**
+  - Quanto há nas contas hoje (com correção do saldo), patrimônio e veredito.
+  - O que entrou, saiu e sobrou no mês, por categoria e mês a mês.
+  - Previsão de 12 meses, só com pelo menos 2 meses completos de histórico.
   - Sugestão automática de categoria (IA) ao digitar a descrição.
 
 ---
@@ -155,6 +160,10 @@ orcamento-inteligente/
 | `POST` | `/api/v1/imports` | Grava os lançamentos escolhidos |
 | `GET` | `/api/v1/balance` | **Balanço patrimonial e veredito** |
 | `POST` `PUT` `DELETE` | `/api/v1/balance/items` | Cadastra, altera e exclui bens e dívidas |
+| `GET` | `/api/v1/organize` | **Transações sem categoria, em grupos, e nomes do dono** |
+| `POST` | `/api/v1/organize/categories` | Categoriza várias transações |
+| `POST` `DELETE` | `/api/v1/organize/own-names` | Cadastra e exclui nomes do dono das contas |
+| `PUT` | `/api/v1/organize/cash` | Corrige o saldo em conta de hoje |
 | `GET` | `/api/v1/budgets` | **Situação do orçamento no mês** |
 | `PUT` | `/api/v1/budgets/{category_id}` | Define o limite mensal de uma categoria |
 | `DELETE` | `/api/v1/budgets/{category_id}` | Remove o limite |
@@ -186,7 +195,7 @@ orcamento-inteligente/
 Todas as telas usam o mesmo motor (`backend/app/services/projection.py`). Cada mês futuro soma:
 
 1. o que já está lançado para aquele mês;
-2. a média por descrição dos últimos 3 meses completos, sem repetir uma conta que já esteja lançada.
+2. a média por descrição dos últimos 3 meses completos, sem repetir uma conta que já esteja lançada. Se o histórico começa depois do dia 7, o primeiro mês fica fora da média.
 
 Despesas parceladas param na última parcela. Receitas recorrentes continuam depois da última repetição.
 

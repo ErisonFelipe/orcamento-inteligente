@@ -42,18 +42,6 @@ export interface AnnualWealthSummary {
   projected_annual_savings: string;
 }
 
-export interface CashflowMonth {
-  month: string;
-  income: string;   // <-- NOVO
-  expense: string;
-  balance: string;
-}
-
-export interface CashflowForecast {
-  current_balance: string;
-  forecast: CashflowMonth[];
-}
-
 export interface ProjectionMonth {
   month: string;
   projected_balance: string;
@@ -65,48 +53,7 @@ export interface ProjectionMonth {
 export interface ProjectionResponse {
   current_balance: string;
   average_monthly_net: string;
+  /** Meses completos em que as médias se baseiam. */
+  history_months: number;
   projection: ProjectionMonth[];
-}
-
-export interface RecurringExpense {
-  description: string;
-  average_amount: string;
-  category_name: string | null;
-  category_color: string | null;
-  next_estimated_date: string;
-  months_detected: number;
-}
-
-export interface RecurringExpensesResponse {
-  total_monthly: string;
-  expenses: RecurringExpense[];
-}
-
-export interface InsightItem {
-  type: "warning" | "success" | "info";
-  title: string;
-  description: string;
-  category: string;
-}
-
-export interface InsightsResponse {
-  insights: InsightItem[];
-}
-
-export interface IncomeSimulationResponse {
-  current_projection: ProjectionResponse;
-  simulated_projection: ProjectionResponse;
-}
-
-export interface ExpenseIncrease {
-  category_name: string;
-  category_color: string;
-  current_amount: string;
-  previous_amount: string;
-  difference: string;
-  percentage: number;
-}
-
-export interface ExpenseIncreasesResponse {
-  increases: ExpenseIncrease[];
 }
