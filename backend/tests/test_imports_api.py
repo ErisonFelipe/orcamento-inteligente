@@ -280,3 +280,12 @@ def test_arquivo_com_duas_contas():
 def test_erro_diz_qual_arquivo(client):
     response = send(client, statement(SALARY), b"%PDF-1.4")
     assert response.status_code == 400 and response.json()["detail"].startswith("extrato2.ofx")
+
+
+def test_parcela_de_divida_ja_lancada_vem_desmarcada(client):
+    client.post("/api/v1/balance/items", json={
+        "kind": "liability", "name": "Empréstimo", "value": "200", "monthly_flow": "-100", "next_due": "2026-12-20",
+    })
+    # Paga 5 dias antes do vencimento, com o nome que o banco dá.
+    result = preview(client, statement(("20261215", "-100.00", "a1", "DEB AUT BANCO X")))["items"]
+    assert [(i["note"], i["selected"]) for i in result] == [("possible_duplicate", False)]

@@ -48,11 +48,14 @@ Today = Annotated[date, Depends(get_today)]
 
 
 def load_entries(db: Session) -> list[Entry]:
-    stmt = select(Transaction.description, Transaction.amount, Transaction.type, Transaction.date).where(
-        ~Transaction.own_transfer
-    )
+    stmt = select(
+        Transaction.description, Transaction.amount, Transaction.type, Transaction.date, Transaction.balance_item_id
+    ).where(~Transaction.own_transfer)
     return [
-        Entry(description=row.description, amount=row.amount, type=row.type, date=row.date)
+        Entry(
+            description=row.description, amount=row.amount, type=row.type, date=row.date,
+            balance_item_id=row.balance_item_id,
+        )
         for row in db.execute(stmt)
     ]
 

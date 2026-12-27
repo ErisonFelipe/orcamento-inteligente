@@ -73,6 +73,8 @@ O **Orçamento Inteligente** vai além de um simples caderno de gastos. Ele foi 
 - **Balanço patrimonial ("estou rico?"):**
   - Ativo menos passivo. Saldo, investimentos e parcelas a vencer entram sozinhos; bens e outras dívidas são cadastrados.
   - Cada bem ou dívida informa quanto põe ou tira do bolso por mês.
+  - As parcelas de cada dívida entram sozinhas nas transações, na data de vencimento. Quando a data chega, a parcela conta como paga e a dívida diminui.
+  - Ao importar um extrato, a parcela que já está lançada vem desmarcada, para não contar duas vezes.
   - Veredito: rico é quem tem patrimônio líquido de 25 anos das despesas médias atuais.
 - **Organizar:**
   - Categoriza de uma vez todas as transações com a mesma pessoa ou loja. Os próximos extratos aprendem a escolha.

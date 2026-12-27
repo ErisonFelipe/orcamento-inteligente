@@ -8,6 +8,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 
+from app.api.v1.endpoints.dashboard import Today
 from app.crud import transaction as crud_transaction
 from app.db.session import get_db
 from app.models.transaction import TransactionType
@@ -20,6 +21,7 @@ from app.schemas.transaction import (
     TransactionBulkCreate,
     TransactionListResult,
 )
+from app.services import debt
 from app.services.categorizer import category_predictor
 
 router = APIRouter(prefix="/transactions", tags=["transactions"])
@@ -116,11 +118,13 @@ def list_transactions(
 )
 def clear_all_transactions(
     db: Annotated[Session, Depends(get_db)],
+    today: Today,
 ) -> None:
     """
     Remove permanentemente todas as transações da conta.
     Use com cuidado! Esta ação não pode ser desfeita.
     """
+    debt.settle_all(db, today)
     crud_transaction.clear_all(db)
     
 # ---------------------------------------------------------------------------
