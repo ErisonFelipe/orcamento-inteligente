@@ -15,7 +15,7 @@ from app.models import AccountOpening, Category, ImportedTransaction, Transactio
 from app.schemas.statement import (
     ImportRequest, ImportResult, OpeningSuggestion, StatementAccount, StatementItem, StatementPreview,
 )
-from app.services.categorizer import categorizer
+from app.services.categorizer import category_predictor
 from app.services.description import split
 from app.services.ofx import Statement, StatementEntry
 
@@ -56,13 +56,13 @@ def _category_finder(db: Session):
         )
     }
     valid_ids = set(db.scalars(select(Category.id)))
+    predict = category_predictor(db)
 
     def find(type_: TransactionType, description: str) -> int | None:
         known = history.get((type_, split(description)[0].lower()))
         if known is not None:
             return known
-        # O modelo salvo pode citar uma categoria que já foi excluída.
-        predicted = categorizer.predict(description) if valid_ids else None
+        predicted = predict(description)
         return predicted if predicted in valid_ids else None
 
     return find
@@ -99,7 +99,9 @@ def _signed_total(entries: Iterable) -> Decimal:
 
 def _suggest_opening(db: Session, statement: Statement) -> OpeningSuggestion | None:
     """Saldo antes do primeiro lançamento: o do banco, desfazendo o que está no extrato."""
-    if statement.is_credit_card or db.get(AccountOpening, statement.account_id):
+    if statement.is_credit_card or db.scalar(
+        select(AccountOpening).where(AccountOpening.account_id == statement.account_id)
+    ):
         return None
     if statement.entries:
         day = min(e.date for e in statement.entries) - timedelta(days=1)

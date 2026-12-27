@@ -23,7 +23,7 @@ class Settings(BaseSettings):
     APP_ENV: str = "development"
     DEBUG: bool = True
 
-    # Senha de acesso ao app. Vazia, desliga o login (só em desenvolvimento).
+    # Código pedido para criar uma conta. Vazio, qualquer um cria (só em desenvolvimento).
     APP_PASSWORD: str = ""
 
     # --- Banco de dados ---

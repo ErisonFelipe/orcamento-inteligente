@@ -22,6 +22,7 @@ import type {
 import type { BudgetOverview } from "@/types/budget"
 import type { CutSuggestion, SimulationRequest, SimulationResponse } from "@/types/simulation"
 import type { ImportItem, ImportResult, Opening, StatementPreview } from "@/types/statement"
+import type { LoginPayload, RegisterPayload, Session } from "@/types/session"
 import type { OrganizeOverview } from "@/types/organize"
 import type { BalanceItemWrite, BalanceSheet } from "@/types/balance"
 import type { InvestmentCreate, InvestmentListResult, InvestmentRead, InvestmentUpdate, InvestmentBulkCreate } from "@/types/investment"
@@ -96,13 +97,17 @@ function defaultMessageFor(status: number): string {
 }
 
 export const authApi = {
-  async getSession(): Promise<{ authenticated: boolean; login_required: boolean }> {
-    const response = await api.get<{ authenticated: boolean; login_required: boolean }>("/auth/session")
+  async getSession(): Promise<Session> {
+    const response = await api.get<Session>("/auth/session")
     return response.data
   },
 
-  async login(password: string): Promise<void> {
-    await api.post("/auth/login", { password })
+  async login(payload: LoginPayload): Promise<void> {
+    await api.post("/auth/login", payload)
+  },
+
+  async register(payload: RegisterPayload): Promise<void> {
+    await api.post("/auth/register", payload)
   },
 
   async logout(): Promise<void> {

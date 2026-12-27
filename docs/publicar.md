@@ -5,7 +5,7 @@ O `docker-compose.yml` sobe o banco, a API, o site e a cópia diária do banco. 
 | | Servidor alugado (VPS) | Seu computador + Tailscale |
 | :--- | :--- | :--- |
 | **Funciona com seu computador desligado** | Sim | Não |
-| **Acesso** | Qualquer navegador, com a senha | Só aparelhos com o Tailscale instalado e a sua conta |
+| **Acesso** | Qualquer navegador, com e-mail e senha | Só aparelhos com o Tailscale instalado e a sua conta |
 | **Precisa de domínio** | Sim | Não |
 
 ## 1. Configurar
@@ -18,7 +18,7 @@ cp .env.example .env
 
 Preencha o `.env`:
 
-- `APP_PASSWORD`: a senha para entrar no app, com 12 caracteres ou mais.
+- `APP_PASSWORD`: o código pedido para criar uma conta, com 12 caracteres ou mais.
 - `DB_PASSWORD`: a senha do banco. Gere uma com `openssl rand -hex 24`.
 
 **Se você já usava este `docker-compose.yml`**, o banco guarda a senha antiga. Coloque em `DB_PASSWORD` a senha que estava no arquivo antes desta versão.
@@ -88,6 +88,16 @@ docker compose exec -T db pg_restore -U orcamento_user -d orcamento_db --clean -
 docker compose start backend
 ```
 
-## Trocar a senha do app
+## Contas
 
-Mude `APP_PASSWORD` no `.env` e rode `docker compose up -d`. Todos os aparelhos precisarão entrar de novo.
+Cada pessoa cria a própria conta na tela de entrada, com o código que está em `APP_PASSWORD`. Uma conta não vê os dados da outra.
+
+**Se você já usava o app antes de existirem contas**, os seus dados vão para a primeira conta criada. Crie a sua antes de passar o código a alguém.
+
+Quem esquecer a senha precisa de uma nova, criada na máquina do app:
+
+```bash
+docker compose exec backend python -m app.reset_password maria@exemplo.com
+```
+
+Para trocar o código, mude `APP_PASSWORD` no `.env` e rode `docker compose up -d`. As contas continuam valendo, mas todos precisarão entrar de novo.

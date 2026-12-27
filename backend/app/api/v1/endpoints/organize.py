@@ -5,6 +5,7 @@ Endpoints REST para organizar as transações importadas.
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.v1.endpoints.dashboard import Today, load_entries
@@ -16,6 +17,10 @@ from app.services.balance import balance_offset
 from app.services.projection import project
 
 router = APIRouter(prefix="/organize", tags=["organize"])
+
+
+def _find_name(db: Session, name: str) -> OwnName | None:
+    return db.scalar(select(OwnName).where(OwnName.name == name))
 
 
 @router.get("", response_model=OrganizeOverview, summary="O que falta organizar")
@@ -32,14 +37,14 @@ def categorize(payload: CategorizeRequest, db: Annotated[Session, Depends(get_db
 
 @router.post("/own-names", status_code=status.HTTP_204_NO_CONTENT, summary="Cadastrar um nome do dono das contas")
 def add_own_name(payload: OwnNameCreate, db: Annotated[Session, Depends(get_db)]) -> None:
-    if db.get(OwnName, payload.name) is None:
+    if _find_name(db, payload.name) is None:
         db.add(OwnName(name=payload.name))
         db.commit()
 
 
 @router.delete("/own-names/{name}", status_code=status.HTTP_204_NO_CONTENT, summary="Excluir um nome")
 def delete_own_name(name: str, db: Annotated[Session, Depends(get_db)]) -> None:
-    item = db.get(OwnName, name)
+    item = _find_name(db, name)
     if item is None:
         raise HTTPException(status_code=404, detail="Nome não encontrado.")
     db.delete(item)

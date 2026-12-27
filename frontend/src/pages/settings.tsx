@@ -9,20 +9,13 @@ export function SettingsPage() {
   const { data: session } = useSession()
   const logout = useLogout()
 
-  if (!session?.login_required) {
-    return (
-      <p className="text-muted-foreground">
-        O login está desligado neste computador. Para ligar, defina APP_PASSWORD no arquivo .env da API.
-      </p>
-    )
-  }
-
   return (
     <Card>
       <CardContent>
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h2 className="font-semibold">Sessão</h2>
+            <h2 className="font-semibold">{session?.user?.name}</h2>
+            <p className="text-sm">{session?.user?.email}</p>
             <p className="text-sm text-muted-foreground">
               Este aparelho fica conectado por 30 dias. Saia se ele não for seu.
             </p>

@@ -22,7 +22,8 @@ config = context.config
 
 # Interpret the config file for Python logging.
 # This line sets up loggers basically.
-if config.config_file_name is not None:
+# Chamado pela API, o log já está configurado.
+if config.config_file_name is not None and "connection" not in config.attributes:
     fileConfig(config.config_file_name)
 
 # add your model's MetaData object here
@@ -68,6 +69,13 @@ def run_migrations_online() -> None:
     and associate a connection with the context.
 
     """
+    # A API passa a própria conexão ao iniciar (veja app/db/migrate.py).
+    connection = config.attributes.get("connection")
+    if connection is not None:
+        context.configure(connection=connection, target_metadata=target_metadata)
+        context.run_migrations()
+        return
+
     connectable = create_engine(settings.database_url)
 
     with connectable.connect() as connection:

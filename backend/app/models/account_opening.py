@@ -12,9 +12,10 @@ from sqlalchemy import Date, Numeric, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
+from app.db.ownership import OwnedKey
 
 
-class AccountOpening(Base):
+class AccountOpening(OwnedKey, Base):
     """Modelo ORM da tabela `account_openings`."""
 
     __tablename__ = "account_openings"

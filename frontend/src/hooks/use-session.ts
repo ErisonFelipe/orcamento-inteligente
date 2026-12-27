@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
 import { authApi } from "@/services/api"
+import type { LoginPayload, RegisterPayload } from "@/types/session"
 
 export const sessionKey = ["session"] as const
 
@@ -11,7 +12,15 @@ export function useSession() {
 export function useLogin() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (password: string) => authApi.login(password),
+    mutationFn: (payload: LoginPayload) => authApi.login(payload),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: sessionKey }),
+  })
+}
+
+export function useRegister() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (payload: RegisterPayload) => authApi.register(payload),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: sessionKey }),
   })
 }

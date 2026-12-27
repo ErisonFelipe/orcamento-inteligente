@@ -13,5 +13,6 @@ from app.models.budget import Budget
 from app.models.imported_transaction import ImportedTransaction
 from app.models.login_failure import LoginFailure
 from app.models.own_name import OwnName
+from app.models.user import User
 
-__all__ = ["Category", "Transaction", "TransactionType", "Investment", "Budget", "ImportedTransaction", "LoginFailure", "BalanceItem", "InvestmentTransfer", "AccountOpening", "OwnName"]
+__all__ = ["Category", "Transaction", "TransactionType", "Investment", "Budget", "ImportedTransaction", "LoginFailure", "BalanceItem", "InvestmentTransfer", "AccountOpening", "OwnName", "User"]

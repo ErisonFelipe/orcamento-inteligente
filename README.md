@@ -44,6 +44,9 @@ O **Orçamento Inteligente** vai além de um simples caderno de gastos. Ele foi 
 
 ## 🚀 Funcionalidades Principais
 
+- **Contas:**
+  - Cada pessoa entra com e-mail e senha e só vê os próprios dados.
+  - Para criar uma conta é preciso o código definido em `APP_PASSWORD`.
 - **Transações Avançadas:**
   - CRUD completo de receitas e despesas.
   - Cálculo matemático direto no campo de valor (ex: `1600 * 2`).
@@ -117,18 +120,23 @@ orcamento-inteligente/
 
 ## 🗃 Modelo de dados atual
 
+Todas as tabelas de dados têm `user_id` (FK para `users`, ON DELETE CASCADE). O filtro por conta é automático: veja `backend/app/db/ownership.py`. Modelos novos devem herdar de `Owned`.
+
+### Tabela `users`
+- `id` (PK), `name`, `email` (Unique), `password_hash`, `created_at`
+
 ### Tabela `categories`
-- `id` (PK), `name` (Unique), `color`, `created_at`, `updated_at`
+- `id` (PK), `name` (não se repete na mesma conta), `color`, `created_at`, `updated_at`
 
 ### Tabela `transactions`
 - `id` (PK), `description`, `amount` (Numeric 12,2), `type` (Enum: income/expense)
 - `category_id` (FK, ON DELETE SET NULL), `date`, `created_at`, `updated_at`
 
 ### Tabela `imported_transactions`
-- `external_id` (PK, identifica o lançamento no extrato), `transaction_id` (FK, ON DELETE CASCADE), `created_at`
+- `user_id` + `external_id` (PK, identifica o lançamento no extrato), `transaction_id` (FK, ON DELETE CASCADE), `created_at`
 
 ### Tabela `account_openings`
-- `account_id` (PK, identifica a conta no extrato), `label`, `amount` (Numeric 12,2), `date`
+- `user_id` + `account_id` (PK, identifica a conta no extrato), `label`, `amount` (Numeric 12,2), `date`
 
 ### Tabela `balance_items`
 - `id` (PK), `kind` (asset/liability), `name`, `value` e `monthly_flow` (Numeric 12,2), `created_at`, `updated_at`

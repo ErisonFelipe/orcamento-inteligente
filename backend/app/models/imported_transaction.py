@@ -12,9 +12,10 @@ from sqlalchemy import DateTime, ForeignKey, String, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
+from app.db.ownership import OwnedKey
 
 
-class ImportedTransaction(Base):
+class ImportedTransaction(OwnedKey, Base):
     """Modelo ORM da tabela `imported_transactions`."""
 
     __tablename__ = "imported_transactions"

@@ -56,7 +56,7 @@ def categorize(db: Session, transaction_ids: list[int], category_id: int) -> Non
 
 def set_cash(db: Session, target: Decimal, current: Decimal, today: date) -> None:
     """Grava a diferença entre o saldo real e o calculado, sem criar receita nem despesa."""
-    adjustment = db.get(AccountOpening, ADJUSTMENT_ID)
+    adjustment = db.scalar(select(AccountOpening).where(AccountOpening.account_id == ADJUSTMENT_ID))
     difference = target - current
     if adjustment:
         adjustment.amount += difference
