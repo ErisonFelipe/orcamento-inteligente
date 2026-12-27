@@ -20,7 +20,7 @@ from app.schemas.transaction import (
     TransactionBulkCreate,
     TransactionListResult,
 )
-from app.services.categorizer import categorizer 
+from app.services.categorizer import category_predictor
 
 router = APIRouter(prefix="/transactions", tags=["transactions"])
 
@@ -63,8 +63,11 @@ def create_transactions_bulk(
     response_model=TransactionPredictResult,
     summary="Sugerir categoria via IA",
 )
-def predict_category(payload: TransactionPredictPayload) -> TransactionPredictResult:
-    category_id = categorizer.predict(payload.description)
+def predict_category(
+    payload: TransactionPredictPayload,
+    db: Annotated[Session, Depends(get_db)],
+) -> TransactionPredictResult:
+    category_id = category_predictor(db)(payload.description)
     return TransactionPredictResult(category_id=category_id)
 
 
@@ -115,7 +118,7 @@ def clear_all_transactions(
     db: Annotated[Session, Depends(get_db)],
 ) -> None:
     """
-    Remove permanentemente todas as transações do banco de dados.
+    Remove permanentemente todas as transações da conta.
     Use com cuidado! Esta ação não pode ser desfeita.
     """
     crud_transaction.clear_all(db)

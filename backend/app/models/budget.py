@@ -11,9 +11,10 @@ from sqlalchemy import DateTime, ForeignKey, Numeric, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
+from app.db.ownership import Owned
 
 
-class Budget(Base):
+class Budget(Owned, Base):
     """Modelo ORM da tabela `budgets`."""
 
     __tablename__ = "budgets"

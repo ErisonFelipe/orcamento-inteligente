@@ -10,9 +10,10 @@ from sqlalchemy import String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
+from app.db.ownership import OwnedKey
 
 
-class OwnName(Base):
+class OwnName(OwnedKey, Base):
     """Modelo ORM da tabela `own_names`."""
 
     __tablename__ = "own_names"

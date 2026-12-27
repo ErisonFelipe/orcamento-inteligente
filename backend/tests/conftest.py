@@ -22,16 +22,18 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.api.v1.endpoints.dashboard import get_today
+from app.core import security
 from app.db.base import Base
+from app.db.ownership import set_current_user
 from app.db.session import get_db
 from app.main import app
-from app.models import Category, Transaction, TransactionType
+from app.models import Category, Transaction, TransactionType, User
 
 TODAY = date(2026, 12, 10)
 
 
 @pytest.fixture
-def db():
+def engine():
     engine = create_engine(
         "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
     )
@@ -43,9 +45,19 @@ def db():
         connection.create_function("to_char", 2, lambda value, _format: value[:7])
 
     Base.metadata.create_all(engine)
-    with sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)() as session:
-        yield session
+    yield engine
     engine.dispose()
+
+
+@pytest.fixture
+def db(engine):
+    """Sessão de banco em nome de uma conta já cadastrada."""
+    with sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)() as session:
+        user = User(name="Ana", email="ana@exemplo.com", password_hash="não usada")
+        session.add(user)
+        session.commit()
+        set_current_user(session, user.id)
+        yield session
 
 
 @pytest.fixture
@@ -53,7 +65,9 @@ def client(db):
     app.dependency_overrides[get_db] = lambda: db
     app.dependency_overrides[get_today] = lambda: TODAY
     # Sem o `with`, o startup (que usa o banco real) não é executado.
-    yield TestClient(app)
+    test_client = TestClient(app)
+    test_client.cookies.set(security.COOKIE_NAME, security.create_session(db.get(User, db.info["user_id"])))
+    yield test_client
     app.dependency_overrides.clear()
 
 

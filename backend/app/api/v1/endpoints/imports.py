@@ -10,6 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.v1.endpoints.dashboard import Today
+from app.db.ownership import UnknownCategoryError
 from app.db.session import get_db
 from app.models import AccountOpening
 from app.schemas.statement import (
@@ -57,7 +58,7 @@ def get_pdf_layout(payload: StatementFile):
 def confirm_import(payload: ImportRequest, db: Annotated[Session, Depends(get_db)]):
     try:
         return statement_import.confirm(db, payload)
-    except IntegrityError:
+    except (IntegrityError, UnknownCategoryError):
         db.rollback()
         raise HTTPException(
             status_code=409,
@@ -74,7 +75,7 @@ def list_openings(db: Annotated[Session, Depends(get_db)]):
     "/openings/{account_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Excluir um saldo inicial"
 )
 def delete_opening(account_id: str, db: Annotated[Session, Depends(get_db)]) -> None:
-    opening = db.get(AccountOpening, account_id)
+    opening = db.scalar(select(AccountOpening).where(AccountOpening.account_id == account_id))
     if opening is None:
         raise HTTPException(status_code=404, detail="Saldo inicial não encontrado.")
     db.delete(opening)

@@ -10,10 +10,11 @@ from sqlalchemy import Date, DateTime, Numeric, String, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
+from app.db.ownership import Owned
 from app.models.investment_transfer import InvestmentTransfer
 
 
-class Investment(Base):
+class Investment(Owned, Base):
     """Modelo ORM da tabela `investments`."""
 
     __tablename__ = "investments"

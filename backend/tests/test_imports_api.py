@@ -5,7 +5,7 @@ import pytest
 
 from app.models import AccountOpening, Category, Transaction
 from app.services import ofx
-from app.services.categorizer import categorizer
+from app.services import statement_import
 
 URL = "/api/v1/imports"
 
@@ -27,7 +27,7 @@ def statement(*rows, card=False, encoding="cp1252", account="123", balance=None)
 
 @pytest.fixture(autouse=True)
 def no_ai(monkeypatch):
-    monkeypatch.setattr(categorizer, "predict", lambda text: None)
+    monkeypatch.setattr(statement_import, "category_predictor", lambda db: lambda text: None)
 
 
 def send(client, *contents):
@@ -141,7 +141,7 @@ def test_categoria_vem_do_historico(client, add, db):
 
 def test_ignora_sugestao_de_categoria_excluida(client, add, monkeypatch):
     add("x", "1.00", "expense", "2026-10-01", "Lazer")
-    monkeypatch.setattr(categorizer, "predict", lambda text: 999)
+    monkeypatch.setattr(statement_import, "category_predictor", lambda db: lambda text: 999)
     assert preview(client, statement(("20261205", "-50.00", "a", "Bar")))["items"][0]["category_id"] is None
 
 

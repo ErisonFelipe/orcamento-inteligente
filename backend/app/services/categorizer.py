@@ -2,100 +2,59 @@
 Serviço de Inteligência Artificial para categorização automática de transações.
 
 Usa TF-IDF (para transformar texto em vetores numéricos) e LinearSVC (para
-classificação). Treina o modelo usando o histórico de transações do usuário.
+classificação). Cada conta tem o seu modelo, treinado só com o histórico dela.
 """
 
-import os
-import logging
-from typing import Optional
+from collections.abc import Callable
 
-import joblib
 from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.svm import LinearSVC
 from sklearn.pipeline import Pipeline
-from sqlalchemy import select
+from sklearn.svm import LinearSVC
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.models.transaction import Transaction
-from app.models.category import Category
+from app.models import Transaction
 
-logger = logging.getLogger(__name__)
-
-# Caminho onde o modelo treinado será salvo
-MODEL_PATH = os.path.join(os.path.dirname(__file__), "categorizer_model.joblib")
+# Por conta: a situação do histórico no treino e o modelo (None se há poucos dados).
+_models: dict[int, tuple[tuple, Pipeline | None]] = {}
 
 
-class TransactionCategorizer:
-    def __init__(self):
-        self.model: Optional[Pipeline] = None
-        self.is_trained = False
+def _train(db: Session) -> Pipeline | None:
+    rows = db.execute(
+        select(Transaction.description, Transaction.category_id).where(Transaction.category_id.isnot(None))
+    ).all()
+    # Precisa de pelo menos 2 categorias diferentes para aprender.
+    if len({row.category_id for row in rows}) < 2:
+        return None
+    model = Pipeline([
+        ("tfidf", TfidfVectorizer(lowercase=True, ngram_range=(1, 2))),
+        ("clf", LinearSVC(random_state=42)),
+    ])
+    try:
+        return model.fit([row.description for row in rows], [row.category_id for row in rows])
+    except ValueError:  # nenhuma descrição tem palavras que sirvam
+        return None
 
-    def train(self, db: Session) -> bool:
-        """
-        Treina o modelo usando todas as transações que JÁ TÊM categoria.
-        Retorna True se o treino foi bem-sucedido, False se não há dados suficientes.
-        """
-        # Busca descrições e IDs de categoria no banco
-        stmt = (
-            select(Transaction.description, Transaction.category_id)
-            .where(Transaction.category_id.isnot(None))
-        )
-        results = db.execute(stmt).all()
 
-        # Precisa de pelo menos 2 exemplos e 2 categorias diferentes para aprender
-        if len(results) < 2 or len({row.category_id for row in results}) < 2:
-            logger.info("Dados insuficientes para treinar a IA.")
-            self.is_trained = False
-            return False
+def category_predictor(db: Session) -> Callable[[str], int | None]:
+    """
+    Devolve a função que sugere a categoria de uma descrição, ou None quando não
+    há como saber. Treina de novo se o histórico da conta mudou.
+    """
+    user_id = db.info["user_id"]
+    state = tuple(db.execute(
+        select(func.count(), func.max(Transaction.updated_at), func.sum(Transaction.category_id))
+        .select_from(Transaction).where(Transaction.category_id.isnot(None))
+    ).one())
+    if user_id not in _models or _models[user_id][0] != state:
+        _models[user_id] = (state, _train(db))
+    model = _models[user_id][1]
 
-        texts = [row.description for row in results]
-        labels = [row.category_id for row in results]
-
-        # Cria o pipeline de Machine Learning
-        self.model = Pipeline([
-            ('tfidf', TfidfVectorizer(lowercase=True, ngram_range=(1, 2))),
-            ('clf', LinearSVC(random_state=42))
-        ])
-
-        # Treina o modelo
-        self.model.fit(texts, labels)
-        self.is_trained = True
-        
-        # Salva o modelo treinado em disco
-        joblib.dump(self.model, MODEL_PATH)
-        logger.info(f"Modelo de IA treinado com {len(texts)} exemplos.")
-        return True
-
-    def predict(self, text: str) -> Optional[int]:
-        """
-        Recebe uma descrição (ex: "Uber para o centro") e retorna o `category_id`
-        previsto pelo modelo. Retorna None se não conseguir prever.
-        """
-        # Tenta carregar o modelo se ele não estiver na memória
-        if not self.is_trained:
-            if os.path.exists(MODEL_PATH):
-                try:
-                    self.model = joblib.load(MODEL_PATH)
-                    self.is_trained = True
-                except Exception as e:
-                    logger.error(f"Erro ao carregar modelo salvo: {e}")
-                    return None
-            else:
-                return None
-
-        try:
-            # Sem nenhuma palavra conhecida, o modelo devolveria sempre a mesma
-            # categoria, que é um chute. Melhor não sugerir nada.
-            if self.model.named_steps["tfidf"].transform([text]).nnz == 0:
-                return None
-
-            # O predict espera uma lista de strings, mesmo que seja só uma
-            prediction = self.model.predict([text])
-            return int(prediction[0])
-        except Exception as e:
-            logger.error(f"Erro na predição: {e}")
+    def predict(text: str) -> int | None:
+        # Sem nenhuma palavra conhecida, o modelo devolveria sempre a mesma
+        # categoria, que é um chute. Melhor não sugerir nada.
+        if model is None or model.named_steps["tfidf"].transform([text]).nnz == 0:
             return None
+        return int(model.predict([text])[0])
 
-
-# Instância global (singleton)
-categorizer = TransactionCategorizer()
+    return predict

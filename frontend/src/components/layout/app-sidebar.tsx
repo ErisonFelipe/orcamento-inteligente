@@ -14,6 +14,7 @@ import {
 import { NavLink } from "react-router-dom"
 import { CalendarDays } from "lucide-react"
 
+import { useSession } from "@/hooks/use-session"
 import { cn } from "@/lib/utils"
 
 type NavItem = {
@@ -58,6 +59,8 @@ const navGroups: { title: string | null; items: NavItem[] }[] = [
 
 // 1. Componente com o conteúdo interno da sidebar (reutilizável)
 export function SidebarContent({ onItemClick }: { onItemClick?: () => void }) {
+  const { data: session } = useSession()
+
   return (
     <div className="flex h-full flex-col">
       {/* Logo + nome do app */}
@@ -103,9 +106,10 @@ export function SidebarContent({ onItemClick }: { onItemClick?: () => void }) {
 
       {/* Rodapé */}
       <div className="border-t border-border p-4">
-        <p className="text-xs text-muted-foreground">
-          v0.1.0 · Em desenvolvimento
-        </p>
+        <NavLink to="/settings" onClick={onItemClick} className="block rounded-lg px-3 py-2 hover:bg-accent">
+          <span className="block truncate text-sm font-medium">{session?.user?.name}</span>
+          <span className="block truncate text-xs text-muted-foreground">{session?.user?.email}</span>
+        </NavLink>
       </div>
     </div>
   )

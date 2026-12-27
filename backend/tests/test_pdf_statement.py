@@ -6,8 +6,7 @@ from decimal import Decimal
 
 import pytest
 
-from app.services import pdf_statement
-from app.services.categorizer import categorizer
+from app.services import pdf_statement, statement_import
 from app.services.ofx import InvalidStatementError
 from tests.pdf import make_pdf, table
 
@@ -16,7 +15,7 @@ TODAY = date(2026, 12, 10)
 
 @pytest.fixture(autouse=True)
 def no_ai(monkeypatch):
-    monkeypatch.setattr(categorizer, "predict", lambda text: None)
+    monkeypatch.setattr(statement_import, "category_predictor", lambda db: lambda text: None)
 
 
 def read(*pages):

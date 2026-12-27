@@ -9,6 +9,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, column_property, mapped_column, relationship
 
 from app.db.base import Base
+from app.db.ownership import Owned
 from app.models.own_name import OwnName
 from app.services.description import split
 
@@ -22,13 +23,16 @@ class TransactionType(str, Enum):
     EXPENSE = "expense"
 
 
-class Transaction(Base):
+class Transaction(Owned, Base):
     """Modelo ORM da tabela `transactions`."""
 
     __tablename__ = "transactions"
 
     # --- Identificação ---
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+
+    # Repetido de `Owned` para poder ser usado em `own_transfer`, abaixo.
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
 
     # --- Dados da transação ---
     description: Mapped[str] = mapped_column(String(255), nullable=False)
@@ -53,7 +57,7 @@ class Transaction(Base):
     # Dinheiro trocando de conta do mesmo dono (veja OwnName). Conta no saldo,
     # mas não como receita nem despesa.
     own_transfer: Mapped[bool] = column_property(
-        exists().where(func.lower(description).contains(OwnName.name))
+        exists().where(OwnName.user_id == user_id, func.lower(description).contains(OwnName.name))
     )
 
     # --- Auditoria ---
