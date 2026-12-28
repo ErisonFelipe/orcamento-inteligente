@@ -13,7 +13,7 @@ import { useCreateBulkTransaction, useCreateTransaction, useUpdateTransaction } 
 import { useCategories } from "@/hooks/use-categories"
 import { useDebounce } from "@/hooks/use-debounce"
 import { transactionsApi } from "@/services/api"
-import { addMonths, formatCurrency } from "@/lib/format"
+import { addMonths, formatCurrency, formatDate, toIsoDate } from "@/lib/format"
 import { toCreatePayload, toUpdatePayload, transactionFormSchema, type TransactionFormValues } from "@/lib/transaction-form-schema"
 import type { TransactionRead } from "@/types/transaction"
 
@@ -23,15 +23,13 @@ type TransactionFormDialogProps = {
   transaction?: TransactionRead | null
 }
 
-const today = () => new Date().toISOString().slice(0, 10)
-
-const EMPTY_VALUES: TransactionFormValues = {
+const emptyValues = (): TransactionFormValues => ({
   description: "",
   amount: "",
   type: "expense",
   category_id: null,
-  date: today(),
-}
+  date: toIsoDate(),
+})
 
 function valuesFromTransaction(t: TransactionRead): TransactionFormValues {
   return {
@@ -78,7 +76,7 @@ export function TransactionFormDialog({ open, onOpenChange, transaction }: Trans
   const form = useForm<TransactionFormValues>({
     resolver: zodResolver(transactionFormSchema),
     mode: "onBlur",
-    defaultValues: transaction ? valuesFromTransaction(transaction) : EMPTY_VALUES,
+    defaultValues: transaction ? valuesFromTransaction(transaction) : emptyValues(),
   })
 
   const description = form.watch("description")
@@ -88,7 +86,7 @@ export function TransactionFormDialog({ open, onOpenChange, transaction }: Trans
 
   useEffect(() => {
     if (open) {
-      form.reset(transaction ? valuesFromTransaction(transaction) : EMPTY_VALUES)
+      form.reset(transaction ? valuesFromTransaction(transaction) : emptyValues())
       setAiSuggested(null)
       setExpenseInstallments("1")
       setIncomeInstallments("1")
@@ -152,7 +150,11 @@ export function TransactionFormDialog({ open, onOpenChange, transaction }: Trans
         toast.success(`${repetitions} transações criadas`, { description: finalValues.description })
       } else {
         await createMutation.mutateAsync(toCreatePayload(finalValues))
-        toast.success("Transação criada", { description: finalValues.description })
+        toast.success("Transação criada", {
+          description: finalValues.date > toIsoDate()
+            ? `Entra no saldo em ${formatDate(finalValues.date)}.`
+            : finalValues.description,
+        })
       }
       onOpenChange(false)
     } catch (err) {

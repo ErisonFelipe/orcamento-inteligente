@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session, joinedload
 from app.models.category import Category
 from app.models.transaction import Transaction, TransactionType
 from app.schemas.transaction import TransactionCreate, TransactionUpdate
+from app.services.projection import SERIES_SUFFIX
 
 def create(db: Session, obj_in: TransactionCreate) -> Transaction:
     dados = obj_in.model_dump()
@@ -97,8 +98,38 @@ def update(db: Session, db_obj: Transaction, obj_in: TransactionUpdate) -> Trans
     return get(db, db_obj.id) # type: ignore
 
 
-def delete(db: Session, db_obj: Transaction) -> None:
-    db.delete(db_obj)
+def get_series(db: Session, db_obj: Transaction) -> list[Transaction]:
+    """
+    Os lançamentos criados junto com este por parcelamento ou repetição,
+    inclusive ele, por data.
+
+    Todos foram gravados no mesmo instante e só diferem no "(3/12)" da
+    descrição. Parcela de dívida fica de fora: quem cuida dela é o balanço.
+    """
+    suffix = SERIES_SUFFIX.search(db_obj.description)
+    if not suffix or db_obj.balance_item_id is not None:
+        return [db_obj]
+
+    def key(description: str) -> tuple[str, str]:
+        name, _, count = description.rstrip().rpartition("/")
+        return name.rpartition("(")[0].rstrip(), count
+
+    # O instante é comparado dentro do banco, para não perder precisão na ida e volta.
+    created_at = select(Transaction.created_at).where(Transaction.id == db_obj.id).scalar_subquery()
+    stmt = select(Transaction).where(
+        Transaction.created_at == created_at,
+        Transaction.type == db_obj.type,
+        Transaction.balance_item_id.is_(None),
+    ).order_by(Transaction.date, Transaction.id)
+    return [
+        tx for tx in db.scalars(stmt)
+        if SERIES_SUFFIX.search(tx.description) and key(tx.description) == key(db_obj.description)
+    ]
+
+
+def delete(db: Session, db_objs: list[Transaction]) -> None:
+    for db_obj in db_objs:
+        db.delete(db_obj)
     db.commit()
     
 def create_bulk(db: Session, obj_in: list[TransactionCreate]) -> list[Transaction]:

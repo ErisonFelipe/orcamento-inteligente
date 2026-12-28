@@ -52,6 +52,7 @@ O **Orçamento Inteligente** vai além de um simples caderno de gastos. Ele foi 
   - Cálculo matemático direto no campo de valor (ex: `1600 * 2`).
   - **Recorrência:** Criar o salário do ano inteiro em um clique.
   - **Parcelamento:** Dividir despesas mensalmente de forma automática e precisa.
+  - Ao excluir uma parcela ou repetição, dá para excluir a série inteira de uma vez.
 - **Importação de extrato (OFX e PDF):**
   - Lê vários extratos de conta e de cartão de uma vez, com revisão antes de gravar.
   - Aceita OFX e, para contas, também PDF. No PDF, confere se a soma dos lançamentos chega ao saldo do banco.
@@ -162,6 +163,8 @@ Todas as tabelas de dados têm `user_id` (FK para `users`, ON DELETE CASCADE). O
 | `GET` | `/api/v1/transactions` | Lista com filtros e paginação |
 | `POST` | `/api/v1/transactions` | Cria transação única |
 | `POST` | `/api/v1/transactions/bulk` | **Cria múltiplas transações (parcelas/recorrência)** |
+| `GET` | `/api/v1/transactions/{id}/series` | Parcelas ou repetições criadas junto com a transação |
+| `DELETE` | `/api/v1/transactions/{id}` | Exclui a transação; com `?series=true`, a série inteira |
 | `POST` | `/api/v1/transactions/predict-category` | **Sugere categoria via IA** |
 | `GET` | `/api/v1/categories` | Lista categorias |
 | `POST` | `/api/v1/imports/preview` | **Lê extratos em OFX ou PDF sem gravar** |

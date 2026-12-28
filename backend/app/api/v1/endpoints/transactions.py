@@ -184,6 +184,21 @@ def get_transaction(
 
 
 # ---------------------------------------------------------------------------
+# GET /transactions/{id}/series — parcelas ou repetições do mesmo lançamento
+# ---------------------------------------------------------------------------
+@router.get(
+    "/{transaction_id}/series",
+    response_model=list[TransactionRead],
+    summary="Listar as parcelas ou repetições criadas junto com a transação",
+)
+def get_transaction_series(
+    transaction_id: int,
+    db: Annotated[Session, Depends(get_db)],
+):
+    return crud_transaction.get_series(db, get_transaction(transaction_id, db))
+
+
+# ---------------------------------------------------------------------------
 # PATCH /transactions/{id} — atualizar parcialmente
 # ---------------------------------------------------------------------------
 @router.patch(
@@ -211,11 +226,12 @@ def update_transaction(
 @router.delete(
     "/{transaction_id}",
     status_code=status.HTTP_204_NO_CONTENT,
-    summary="Remover transação",
+    summary="Remover transação, ou a série inteira dela",
 )
 def delete_transaction(
     transaction_id: int,
     db: Annotated[Session, Depends(get_db)],
+    series: Annotated[bool, Query(description="Remover também as outras parcelas ou repetições")] = False,
 ) -> None:
     tx = crud_transaction.get(db, transaction_id)
     if tx is None:
@@ -223,4 +239,4 @@ def delete_transaction(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Transação com id={transaction_id} não encontrada.",
         )
-    crud_transaction.delete(db, tx)
+    crud_transaction.delete(db, crud_transaction.get_series(db, tx) if series else [tx])

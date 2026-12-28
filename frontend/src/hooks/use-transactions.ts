@@ -43,6 +43,15 @@ export function useTransaction(id: number) {
   })
 }
 
+/** As parcelas ou repetições criadas junto com a transação, inclusive ela. */
+export function useTransactionSeries(id: number, enabled: boolean) {
+  return useQuery({
+    queryKey: [...transactionKeys.detail(id), "series"],
+    queryFn: () => transactionsApi.getSeries(id),
+    enabled,
+  })
+}
+
 export function useCreateTransaction() {
   const queryClient = useQueryClient()
   return useMutation({
@@ -67,7 +76,7 @@ export function useUpdateTransaction() {
 export function useDeleteTransaction() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (id: number) => transactionsApi.delete(id),
+    mutationFn: ({ id, series }: { id: number; series: boolean }) => transactionsApi.delete(id, series),
     onSuccess: () => {
       invalidateFinancialData(queryClient)
     },

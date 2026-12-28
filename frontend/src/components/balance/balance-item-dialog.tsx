@@ -8,7 +8,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { useDeleteBalanceItem, useSaveBalanceItem } from "@/hooks/use-balance"
-import { addMonths, formatDate } from "@/lib/format"
+import { addMonths, formatDate, toIsoDate } from "@/lib/format"
 import type { BalanceKind, BalanceLine } from "@/types/balance"
 
 type BalanceItemDialogProps = {
@@ -38,7 +38,7 @@ function toCents(value: string): number {
 function tomorrow(): string {
   const day = new Date()
   day.setDate(day.getDate() + 1)
-  return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`
+  return toIsoDate(day)
 }
 
 export function BalanceItemDialog({ kind, line, onClose }: BalanceItemDialogProps) {

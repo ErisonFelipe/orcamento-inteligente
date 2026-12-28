@@ -124,6 +124,14 @@ export function calculateTotals(items: TransactionRead[]) {
 }
 
 /**
+ * Data local como "YYYY-MM-DD". `toISOString()` não serve: ele usa UTC, e
+ * depois das 21h de Brasília já devolve o dia seguinte.
+ */
+export function toIsoDate(date: Date = new Date()): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`
+}
+
+/**
  * Soma meses a uma data ISO "YYYY-MM-DD".
  * Cuidado com meses que não têm dia 31 (ex: 31/01 -> 28/02).
  */
@@ -138,10 +146,7 @@ export function addMonths(isoDate: string, months: number): string {
     date.setDate(0) // Volta para o último dia do mês anterior
   }
   
-  const y = date.getFullYear()
-  const m = String(date.getMonth() + 1).padStart(2, "0")
-  const d = String(date.getDate()).padStart(2, "0")
-  return `${y}-${m}-${d}`
+  return toIsoDate(date)
 }
 
 // ... (bloco window.__format) ...

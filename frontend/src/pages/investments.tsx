@@ -4,7 +4,7 @@ import { toast } from "sonner"
 import { useForm, useFieldArray } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
-import { formatCurrency, formatDate } from "@/lib/format"
+import { formatCurrency, formatDate, toIsoDate } from "@/lib/format"
 import type { InvestmentCreate } from "@/types/investment"
 import { investmentsApi } from "@/services/api"
 
@@ -87,7 +87,7 @@ export function InvestmentsPage() {
   const form = useForm<InvestmentFormValues>({
     resolver: zodResolver(investmentSchema),
     defaultValues: { 
-      date: new Date().toISOString().slice(0, 10), 
+      date: toIsoDate(), 
       totalAmount: "",
       allocations: [{ name: "", type: "Ações", amount: "" }]
     },
@@ -109,7 +109,7 @@ export function InvestmentsPage() {
   function openCreate() {
     setEditingId(null)
     setFromAccount(true)
-    form.reset({ date: new Date().toISOString().slice(0, 10), totalAmount: "", allocations: [{ name: "", type: "Ações", amount: "" }] })
+    form.reset({ date: toIsoDate(), totalAmount: "", allocations: [{ name: "", type: "Ações", amount: "" }] })
     setIsDialogOpen(true)
   }
 
