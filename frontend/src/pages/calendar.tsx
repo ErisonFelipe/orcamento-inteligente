@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { useCalendarTransactions } from "@/hooks/use-transactions"
-import { formatCurrency } from "@/lib/format"
+import { formatCurrency, toIsoDate } from "@/lib/format"
 import { Calendar } from "@/components/ui/calendar"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { MonthSelector } from "@/components/layout/month-selector"
@@ -26,16 +26,16 @@ export function CalendarPage() {
   // Descobre os dias que têm transações
   const daysWithTransactions = Object.keys(transactionsByDay).map(d => parseISO(d))
 
-  const selectedDateStr = selectedDate ? selectedDate.toISOString().slice(0, 10) : ""
+  const selectedDateStr = selectedDate ? toIsoDate(selectedDate) : ""
   const selectedTransactions = transactionsByDay[selectedDateStr] || []
 
   // Modificadores para o CSS do Calendário
   const modifiers = {
     hasIncome: daysWithTransactions.filter(d => 
-      transactionsByDay[d.toISOString().slice(0, 10)]?.some(t => t.type === "income")
+      transactionsByDay[toIsoDate(d)]?.some(t => t.type === "income")
     ),
     hasExpense: daysWithTransactions.filter(d => 
-      transactionsByDay[d.toISOString().slice(0, 10)]?.some(t => t.type === "expense")
+      transactionsByDay[toIsoDate(d)]?.some(t => t.type === "expense")
     ),
   }
 

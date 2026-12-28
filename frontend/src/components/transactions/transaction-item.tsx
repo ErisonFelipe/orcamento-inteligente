@@ -1,3 +1,4 @@
+import { useState } from "react"
 import {
   ArrowDownRight,
   ArrowLeftRight,
@@ -21,7 +22,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge" // Vamos usar o Badge do shadcn
 import { useTransactionDialog } from "@/contexts/transaction-dialog-context"
-import { useDeleteTransaction } from "@/hooks/use-transactions"
+import { useDeleteTransaction, useTransactionSeries } from "@/hooks/use-transactions"
 import { formatCurrency, formatDate } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import type { TransactionRead } from "@/types/transaction"
@@ -31,17 +32,23 @@ type TransactionItemProps = {
 }
 
 export function TransactionItem({ transaction }: TransactionItemProps) {
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false)
   const deleteMutation = useDeleteTransaction()
+  const { data: series = [], isLoading: isSeriesLoading } = useTransactionSeries(transaction.id, isDeleteOpen)
+  const isSeries = series.length > 1
   const { openEdit } = useTransactionDialog()
   const isIncome = transaction.type === "income"
   const isOwn = transaction.own_transfer
   const Icon = isOwn ? ArrowLeftRight : isIncome ? ArrowUpRight : ArrowDownRight
   const tone = isOwn ? "text-muted-foreground" : isIncome ? "text-income" : "text-expense"
 
-  function handleDelete() {
-    deleteMutation.mutate(transaction.id, {
+  function handleDelete(wholeSeries: boolean) {
+    deleteMutation.mutate({ id: transaction.id, series: wholeSeries }, {
       onSuccess: () => {
-        toast.success("Transação excluída", { description: transaction.description })
+        toast.success(wholeSeries ? `${series.length} transações excluídas` : "Transação excluída", {
+          description: transaction.description,
+        })
+        setIsDeleteOpen(false)
       },
       onError: (err) => {
         toast.error(err instanceof Error ? err.message : "Erro ao excluir transação")
@@ -116,7 +123,7 @@ export function TransactionItem({ transaction }: TransactionItemProps) {
           <span className="sr-only">Editar transação</span>
         </Button>
 
-        <AlertDialog>
+        <AlertDialog open={isDeleteOpen} onOpenChange={setIsDeleteOpen}>
           <AlertDialogTrigger className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground h-8 w-8 text-muted-foreground hover:text-destructive">
             <Trash2 className="h-4 w-4" />
             <span className="sr-only">Excluir transação</span>
@@ -125,18 +132,31 @@ export function TransactionItem({ transaction }: TransactionItemProps) {
             <AlertDialogHeader>
               <AlertDialogTitle>Excluir transação?</AlertDialogTitle>
               <AlertDialogDescription>
-                "{transaction.title}" será removida permanentemente.
+                {isSeries
+                  ? `"${transaction.title}" faz parte de ${series.length} lançamentos, de ${formatDate(series[0].date)} a ${formatDate(series[series.length - 1].date)}. Se excluir só este, os outros continuam contando no saldo.`
+                  : `"${transaction.title}" será removida permanentemente.`}{" "}
                 Esta ação não pode ser desfeita.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel>Cancelar</AlertDialogCancel>
               <AlertDialogAction
-                onClick={handleDelete}
-                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                variant={isSeries ? "outline" : "default"}
+                onClick={() => handleDelete(false)}
+                disabled={isSeriesLoading || deleteMutation.isPending}
+                className={cn(!isSeries && "bg-destructive text-destructive-foreground hover:bg-destructive/90")}
               >
-                {deleteMutation.isPending ? "Excluindo..." : "Excluir"}
+                {isSeries ? "Só este" : "Excluir"}
               </AlertDialogAction>
+              {isSeries && (
+                <AlertDialogAction
+                  onClick={() => handleDelete(true)}
+                  disabled={deleteMutation.isPending}
+                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                >
+                  Todos os {series.length}
+                </AlertDialogAction>
+              )}
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>

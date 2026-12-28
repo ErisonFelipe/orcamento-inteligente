@@ -142,8 +142,13 @@ export const transactionsApi = {
     return response.data
   },
 
-  async delete(id: number): Promise<void> {
-    await api.delete(`/transactions/${id}`)
+  async getSeries(id: number): Promise<TransactionRead[]> {
+    const response = await api.get<TransactionRead[]>(`/transactions/${id}/series`)
+    return response.data
+  },
+
+  async delete(id: number, series: boolean): Promise<void> {
+    await api.delete(`/transactions/${id}`, { params: { series } })
   },
 
   async predictCategory(description: string): Promise<TransactionPredictResult> {
