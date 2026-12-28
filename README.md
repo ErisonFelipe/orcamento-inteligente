@@ -73,6 +73,7 @@ O **Orçamento Inteligente** vai além de um simples caderno de gastos. Ele foi 
   - Painel Anual de Patrimônio Líquido.
 - **Balanço patrimonial ("estou rico?"):**
   - Ativo menos passivo. Saldo, investimentos e parcelas a vencer entram sozinhos; bens e outras dívidas são cadastrados.
+  - Todas as linhas têm editar e excluir. As que o app calcula levam para as transações ou os investimentos que as formam.
   - Cada bem ou dívida informa quanto põe ou tira do bolso por mês.
   - As parcelas de cada dívida entram sozinhas nas transações, na data de vencimento. Quando a data chega, a parcela conta como paga e a dívida diminui.
   - Ao importar um extrato, a parcela que já está lançada vem desmarcada, para não contar duas vezes.

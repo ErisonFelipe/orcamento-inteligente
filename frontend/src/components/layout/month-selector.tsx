@@ -5,6 +5,8 @@ type MonthSelectorProps = {
   month: number // 1 a 12
   year: number
   onChange: (month: number, year: number) => void
+  /** Texto no lugar do mês, quando a tela mostra outro período. */
+  label?: string
 }
 
 const MONTHS = [
@@ -12,7 +14,7 @@ const MONTHS = [
   "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"
 ]
 
-export function MonthSelector({ month, year, onChange }: MonthSelectorProps) {
+export function MonthSelector({ month, year, onChange, label }: MonthSelectorProps) {
   function handlePrev() {
     if (month === 1) onChange(12, year - 1)
     else onChange(month - 1, year)
@@ -32,7 +34,7 @@ export function MonthSelector({ month, year, onChange }: MonthSelectorProps) {
       <div className="flex items-center gap-2 px-2 min-w-[140px] justify-center">
         <CalendarDays className="h-4 w-4 text-muted-foreground" />
         <span className="text-sm font-medium">
-          {MONTHS[month - 1]} {year}
+          {label ?? `${MONTHS[month - 1]} ${year}`}
         </span>
       </div>
 

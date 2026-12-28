@@ -1,7 +1,11 @@
 import { useState } from "react"
-import { Plus } from "lucide-react"
+import { Pencil, Plus, Trash2 } from "lucide-react"
+import { useNavigate } from "react-router-dom"
 
+import { AUTOMATIC_LINES } from "@/components/balance/automatic-lines"
+import { BalanceDeleteDialog } from "@/components/balance/balance-delete-dialog"
 import { BalanceItemDialog } from "@/components/balance/balance-item-dialog"
+import { CashDialog } from "@/components/home/cash-dialog"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -32,6 +36,16 @@ function formatDuration(monthsText: string): string {
 export function BalanceSheet() {
   const { data, isLoading, isError, refetch } = useBalance()
   const [editing, setEditing] = useState<{ kind: BalanceKind; line: BalanceLine | null } | null>(null)
+  const [deleting, setDeleting] = useState<{ kind: BalanceKind; line: BalanceLine } | null>(null)
+  const [isCashOpen, setIsCashOpen] = useState(false)
+  const navigate = useNavigate()
+
+  function handleEdit(kind: BalanceKind, line: BalanceLine) {
+    const automatic = line.id === null ? AUTOMATIC_LINES[line.name] : undefined
+    if (!automatic) setEditing({ kind, line })
+    else if (automatic.isCash) setIsCashOpen(true)
+    else navigate(automatic.path())
+  }
 
   if (isLoading) return <Skeleton className="h-96 w-full rounded-xl" />
   if (isError || !data) {
@@ -50,11 +64,13 @@ export function BalanceSheet() {
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <Side
           title="Ativo" subtitle="O que você tem" lines={data.assets} total={data.total_assets}
-          addLabel="Adicionar bem" onEdit={(line) => setEditing({ kind: "asset", line })}
+          addLabel="Adicionar bem" onAdd={() => setEditing({ kind: "asset", line: null })}
+          onEdit={(line) => handleEdit("asset", line)} onDelete={(line) => setDeleting({ kind: "asset", line })}
         />
         <Side
           title="Passivo" subtitle="O que você deve" lines={data.liabilities} total={data.total_liabilities}
-          addLabel="Adicionar dívida" isDebt onEdit={(line) => setEditing({ kind: "liability", line })}
+          addLabel="Adicionar dívida" isDebt onAdd={() => setEditing({ kind: "liability", line: null })}
+          onEdit={(line) => handleEdit("liability", line)} onDelete={(line) => setDeleting({ kind: "liability", line })}
         />
       </div>
 
@@ -78,6 +94,13 @@ export function BalanceSheet() {
       {editing && (
         <BalanceItemDialog kind={editing.kind} line={editing.line} onClose={() => setEditing(null)} />
       )}
+      {deleting && (
+        <BalanceDeleteDialog
+          kind={deleting.kind} line={deleting.line} onClose={() => setDeleting(null)}
+          automatic={deleting.line.id === null ? AUTOMATIC_LINES[deleting.line.name] : undefined}
+        />
+      )}
+      {isCashOpen && <CashDialog onClose={() => setIsCashOpen(false)} />}
     </div>
   )
 }
@@ -136,10 +159,12 @@ type SideProps = {
   total: string
   addLabel: string
   isDebt?: boolean
-  onEdit: (line: BalanceLine | null) => void
+  onAdd: () => void
+  onEdit: (line: BalanceLine) => void
+  onDelete: (line: BalanceLine) => void
 }
 
-function Side({ title, subtitle, lines, total, addLabel, isDebt = false, onEdit }: SideProps) {
+function Side({ title, subtitle, lines, total, addLabel, isDebt = false, onAdd, onEdit, onDelete }: SideProps) {
   return (
     <Card>
       <CardContent>
@@ -148,7 +173,7 @@ function Side({ title, subtitle, lines, total, addLabel, isDebt = false, onEdit 
             <h2 className="font-semibold">{title}</h2>
             <p className="text-sm text-muted-foreground">{subtitle}</p>
           </div>
-          <Button variant="outline" size="sm" onClick={() => onEdit(null)}>
+          <Button variant="outline" size="sm" onClick={onAdd}>
             <Plus className="h-4 w-4" /> {addLabel}
           </Button>
         </div>
@@ -160,13 +185,20 @@ function Side({ title, subtitle, lines, total, addLabel, isDebt = false, onEdit 
                 <Flow value={line.monthly_flow} />
                 {isDebt && line.id !== null && <Installments line={line} />}
               </div>
-              <div className="flex shrink-0 items-center gap-2">
-                <span className="text-sm font-semibold">{formatCurrency(line.value)}</span>
-                {line.id !== null && (
-                  <Button variant="ghost" size="sm" aria-label={`Editar ${line.name}`} onClick={() => onEdit(line)}>
-                    Editar
-                  </Button>
-                )}
+              <div className="flex shrink-0 items-center gap-1">
+                <span className="mr-1 text-sm font-semibold">{formatCurrency(line.value)}</span>
+                <Button
+                  variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground"
+                  title="Editar" aria-label={`Editar ${line.name}`} onClick={() => onEdit(line)}
+                >
+                  <Pencil className="h-4 w-4" />
+                </Button>
+                <Button
+                  variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                  title="Excluir" aria-label={`Excluir ${line.name}`} onClick={() => onDelete(line)}
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
               </div>
             </li>
           ))}
