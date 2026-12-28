@@ -23,7 +23,8 @@ class BalanceItem(Owned, Base):
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     kind: Mapped[str] = mapped_column(String(20), nullable=False)  # asset ou liability
     name: Mapped[str] = mapped_column(String(100), nullable=False)
-    # Ativo: quanto vale hoje. Passivo: quanto falta pagar.
+    # Ativo: quanto vale hoje. Passivo: quanto falta pagar, mais as parcelas
+    # lançadas que já foram pagas (veja services/debt.py).
     value: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
     # Quanto põe (positivo) ou tira (negativo) do bolso por mês.
     monthly_flow: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)

@@ -1,9 +1,12 @@
 """Hoje, nos testes, é 10/12/2026 (veja conftest.py)."""
 
+from datetime import date
 from decimal import Decimal
 
 import pytest
 
+from app.api.v1.endpoints.dashboard import get_today
+from app.models import Category
 from app.services.balance import judge
 
 URL = "/api/v1/balance"
@@ -88,3 +91,119 @@ def test_altera_e_exclui_item(client):
 def test_recusa_item_invalido(client, change):
     payload = {"kind": "asset", "name": "Casa", "value": "1", **change}
     assert client.post(f"{URL}/items", json=payload).status_code == 422
+
+
+def create_debt(client, value="250", flow="-100", next_due="2026-12-31", name="Empréstimo"):
+    return client.post(f"{URL}/items", json={
+        "kind": "liability", "name": name, "value": value, "monthly_flow": flow, "next_due": next_due,
+    })
+
+
+def transactions(client):
+    items = client.get("/api/v1/transactions?limit=200").json()["items"]
+    return sorted((t["date"], t["description"], Decimal(t["amount"])) for t in items)
+
+
+def debt_line(client):
+    return next(line for line in get(client)["liabilities"] if line["id"] is not None)
+
+
+@pytest.fixture
+def at(client):
+    """Muda o dia de hoje."""
+    def _at(day):
+        client.app.dependency_overrides[get_today] = lambda: date.fromisoformat(day)
+    return _at
+
+
+def test_divida_lanca_as_parcelas_nas_transacoes(client):
+    assert create_debt(client).status_code == 204
+    assert transactions(client) == [
+        ("2026-12-31", "Empréstimo (1/3)", 100),
+        ("2027-01-31", "Empréstimo (2/3)", 100),
+        ("2027-02-28", "Empréstimo (3/3)", 50),
+    ]
+    result = get(client)
+    # A dívida aparece uma vez só, sem repetir em "Parcelas a vencer".
+    assert lines(result, "liabilities") == {"Empréstimo": 250}
+    assert result["liabilities"][0]["next_due"] == "2026-12-31"
+    assert result["liabilities"][0]["installments_left"] == 3
+
+
+def test_parcela_paga_reduz_saldo_e_divida(client, add, at):
+    add("Salário", "1000", "income", "2026-12-05")
+    create_debt(client)
+    before = get(client)
+    at("2027-01-05")
+    result = get(client)
+    assert lines(result, "assets") == {"Saldo em conta": 900}
+    assert lines(result, "liabilities") == {"Empréstimo": 150}
+    assert result["net_worth"] == before["net_worth"]
+
+    at("2027-03-01")
+    result = get(client)
+    assert lines(result, "liabilities") == {"Empréstimo": 0}
+    assert Decimal(result["negative_flow"]) == 0
+
+
+def test_editar_divida_relanca_so_o_que_falta(client, at):
+    create_debt(client)
+    at("2027-02-01")  # duas pagas, falta a de 28/02, que vence dia 31
+    item_id = debt_line(client)["id"]
+    response = client.put(f"{URL}/items/{item_id}", json={
+        "kind": "liability", "name": "Banco", "value": "150", "monthly_flow": "-75", "next_due": "2027-03-10",
+    })
+    assert response.status_code == 204
+    assert transactions(client) == [
+        ("2026-12-31", "Empréstimo (1/3)", 100),
+        ("2027-01-31", "Empréstimo (2/3)", 100),
+        ("2027-03-10", "Banco (3/4)", 75),
+        ("2027-04-10", "Banco (4/4)", 75),
+    ]
+    assert Decimal(debt_line(client)["value"]) == 150
+
+
+def test_editar_so_o_nome_mantem_dia_e_categoria(client, db, at):
+    create_debt(client, value="300")
+    category = Category(name="Dívidas", color="#000000")
+    db.add(category)
+    db.commit()
+    ids = [t["id"] for t in client.get("/api/v1/transactions").json()["items"]]
+    client.post("/api/v1/organize/categories", json={"transaction_ids": ids, "category_id": category.id})
+    at("2027-02-01")
+    line = debt_line(client)
+    client.put(f"{URL}/items/{line['id']}", json={
+        "kind": "liability", "name": "Banco", "value": line["value"],
+        "monthly_flow": line["monthly_flow"], "next_due": line["next_due"],
+    })
+    assert transactions(client)[-1] == ("2027-02-28", "Banco (3/3)", 100)
+    assert {t["category_id"] for t in client.get("/api/v1/transactions").json()["items"]} == {category.id}
+
+
+def test_excluir_divida_mantem_o_que_foi_pago(client, at):
+    create_debt(client)
+    at("2027-01-05")
+    client.delete(f"{URL}/items/{debt_line(client)['id']}")
+    assert transactions(client) == [("2026-12-31", "Empréstimo (1/3)", 100)]
+    assert get(client)["liabilities"][0]["name"] == "Saldo negativo em conta"
+
+
+def test_apagar_transacoes_nao_aumenta_a_divida(client, at):
+    create_debt(client)
+    at("2027-01-05")
+    assert client.delete("/api/v1/transactions/clear-all").status_code == 204
+    result = get(client)
+    assert lines(result, "liabilities") == {"Empréstimo": 150}
+    assert result["liabilities"][0]["next_due"] is None
+
+
+def test_divida_sem_data_nao_lanca_nada(client):
+    create(client, "liability", "Empréstimo", "250", "-100")
+    assert transactions(client) == []
+
+
+@pytest.mark.parametrize("change", [{"next_due": "2026-12-10"}, {"value": "100000", "flow": "-1"}])
+def test_recusa_parcelas_invalidas(client, change):
+    response = create_debt(client, **change)
+    assert response.status_code == 422 and isinstance(response.json()["detail"], str)
+    assert get(client)["liabilities"] == []

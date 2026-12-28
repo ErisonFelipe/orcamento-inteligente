@@ -22,6 +22,9 @@ from app.services.ofx import Statement, StatementEntry
 # Diferença aceita entre duas datas do mesmo fato: a digitada e a do banco, ou
 # a saída de uma conta e a entrada em outra.
 DATE_WINDOW = timedelta(days=3)
+# A parcela de uma dívida já está lançada na data de vencimento, mas pode ser
+# paga antes ou depois. Como é mensal, a janela maior não alcança a seguinte.
+DEBT_WINDOW = timedelta(days=10)
 CARD_PAYMENT = re.compile(r"\b(pagamento|pagto|pgto)\b.*\b(fatura|cart[aã]o|recebido|efetuado)\b", re.I)
 # Rendimento é receita de verdade, então não entra aqui.
 INVESTMENT = re.compile(
@@ -41,7 +44,7 @@ def _manual_transactions(db: Session, entries: list[StatementEntry]) -> list[Tra
         select(Transaction)
         .outerjoin(ImportedTransaction, ImportedTransaction.transaction_id == Transaction.id)
         .where(ImportedTransaction.external_id.is_(None))
-        .where(Transaction.date.between(min(days) - DATE_WINDOW, max(days) + DATE_WINDOW))
+        .where(Transaction.date.between(min(days) - DEBT_WINDOW, max(days) + DEBT_WINDOW))
     ))
 
 
@@ -165,7 +168,7 @@ def preview(db: Session, statements: list[Statement]) -> StatementPreview:
         candidates = [
             t for t in manual
             if t.type == entry.type and t.amount == entry.amount
-            and abs(t.date - entry.date) <= DATE_WINDOW
+            and abs(t.date - entry.date) <= (DEBT_WINDOW if t.balance_item_id else DATE_WINDOW)
         ]
         if entry.external_id not in notes and candidates:
             # Cada transação digitada só justifica um lançamento do extrato.

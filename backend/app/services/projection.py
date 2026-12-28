@@ -48,6 +48,8 @@ class Entry:
     amount: Decimal
     type: TransactionType
     date: date
+    # Dívida do balanço a que a parcela pertence, se houver.
+    balance_item_id: int | None = None
 
     @property
     def is_installment(self) -> bool:

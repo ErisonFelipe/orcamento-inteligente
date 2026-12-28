@@ -8,6 +8,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { useDeleteBalanceItem, useSaveBalanceItem } from "@/hooks/use-balance"
+import { addMonths, formatDate } from "@/lib/format"
 import type { BalanceKind, BalanceLine } from "@/types/balance"
 
 type BalanceItemDialogProps = {
@@ -30,6 +31,16 @@ function initialDirection(line: BalanceLine | null, kind: BalanceKind): Directio
   return flow > 0 ? "in" : flow < 0 ? "out" : "none"
 }
 
+function toCents(value: string): number {
+  return Math.round(Number(value) * 100)
+}
+
+function tomorrow(): string {
+  const day = new Date()
+  day.setDate(day.getDate() + 1)
+  return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`
+}
+
 export function BalanceItemDialog({ kind, line, onClose }: BalanceItemDialogProps) {
   const [name, setName] = useState(line?.name ?? "")
   const [value, setValue] = useState(line?.value ?? "")
@@ -37,10 +48,13 @@ export function BalanceItemDialog({ kind, line, onClose }: BalanceItemDialogProp
   const [flow, setFlow] = useState(
     line && Number(line.monthly_flow) !== 0 ? String(Math.abs(Number(line.monthly_flow))) : "",
   )
+  const [nextDue, setNextDue] = useState(line?.next_due ?? "")
   const save = useSaveBalanceItem()
   const remove = useDeleteBalanceItem()
   const isPending = save.isPending || remove.isPending
   const isAsset = kind === "asset"
+  const hasInstallments = !isAsset && direction === "out" && Number(value) > 0
+  const count = hasInstallments && Number(flow) > 0 ? Math.ceil(toCents(value) / toCents(flow)) : 0
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
@@ -48,7 +62,10 @@ export function BalanceItemDialog({ kind, line, onClose }: BalanceItemDialogProp
     try {
       await save.mutateAsync({
         id: line?.id ?? null,
-        payload: { kind, name: name.trim(), value: Number(value).toFixed(2), monthly_flow: amount.toFixed(2) },
+        payload: {
+          kind, name: name.trim(), value: Number(value).toFixed(2), monthly_flow: amount.toFixed(2),
+          next_due: hasInstallments ? nextDue : null,
+        },
       })
       toast.success("Balanço atualizado", { description: name })
       onClose()
@@ -75,7 +92,7 @@ export function BalanceItemDialog({ kind, line, onClose }: BalanceItemDialogProp
           <DialogDescription>
             {isAsset
               ? "Saldo em conta e investimentos já entram sozinhos."
-              : "Parcelas já lançadas nas transações entram sozinhas. Não cadastre a mesma dívida de novo."}
+              : "As parcelas entram nas transações sozinhas. Compras parceladas que você já lançou não precisam ser cadastradas aqui."}
           </DialogDescription>
         </DialogHeader>
 
@@ -89,7 +106,7 @@ export function BalanceItemDialog({ kind, line, onClose }: BalanceItemDialogProp
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="balance-value">{isAsset ? "Quanto vale hoje (R$)" : "Quanto falta pagar (R$)"}</Label>
+            <Label htmlFor="balance-value">{isAsset ? "Quanto vale hoje (R$)" : "Quanto falta pagar, somando as parcelas (R$)"}</Label>
             <Input
               id="balance-value" type="number" min="0" step="0.01" required
               value={value} onChange={(e) => setValue(e.target.value)}
@@ -117,6 +134,21 @@ export function BalanceItemDialog({ kind, line, onClose }: BalanceItemDialogProp
               />
             )}
           </fieldset>
+          {hasInstallments && (
+            <div className="space-y-1.5">
+              <Label htmlFor="balance-due">Data da próxima parcela</Label>
+              <Input
+                id="balance-due" type="date" required min={tomorrow()}
+                value={nextDue} onChange={(e) => setNextDue(e.target.value)}
+              />
+              {nextDue && count > 0 && (
+                <p className="text-sm text-muted-foreground">
+                  {count === 1 ? "Falta 1 parcela" : `Faltam ${count} parcelas`}, a última em{" "}
+                  {formatDate(addMonths(nextDue, count - 1))}.
+                </p>
+              )}
+            </div>
+          )}
         </form>
 
         <DialogFooter className="gap-2">

@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useBalance } from "@/hooks/use-balance"
-import { formatCurrency } from "@/lib/format"
+import { formatCurrency, formatDate } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import type { BalanceKind, BalanceLine, BalanceSheet as BalanceSheetData, WealthLevel } from "@/types/balance"
 
@@ -54,7 +54,7 @@ export function BalanceSheet() {
         />
         <Side
           title="Passivo" subtitle="O que você deve" lines={data.liabilities} total={data.total_liabilities}
-          addLabel="Adicionar dívida" onEdit={(line) => setEditing({ kind: "liability", line })}
+          addLabel="Adicionar dívida" isDebt onEdit={(line) => setEditing({ kind: "liability", line })}
         />
       </div>
 
@@ -135,10 +135,11 @@ type SideProps = {
   lines: BalanceLine[]
   total: string
   addLabel: string
+  isDebt?: boolean
   onEdit: (line: BalanceLine | null) => void
 }
 
-function Side({ title, subtitle, lines, total, addLabel, onEdit }: SideProps) {
+function Side({ title, subtitle, lines, total, addLabel, isDebt = false, onEdit }: SideProps) {
   return (
     <Card>
       <CardContent>
@@ -157,6 +158,7 @@ function Side({ title, subtitle, lines, total, addLabel, onEdit }: SideProps) {
               <div className="min-w-0">
                 <p className="break-words text-sm font-medium">{line.name}</p>
                 <Flow value={line.monthly_flow} />
+                {isDebt && line.id !== null && <Installments line={line} />}
               </div>
               <div className="flex shrink-0 items-center gap-2">
                 <span className="text-sm font-semibold">{formatCurrency(line.value)}</span>
@@ -174,6 +176,15 @@ function Side({ title, subtitle, lines, total, addLabel, onEdit }: SideProps) {
       </CardContent>
     </Card>
   )
+}
+
+function Installments({ line }: { line: BalanceLine }) {
+  let text = "Falta a data da próxima parcela para entrar nas transações"
+  if (Number(line.value) === 0) text = "Quitada"
+  else if (line.next_due) {
+    text = `Próxima em ${formatDate(line.next_due)}, ${line.installments_left === 1 ? "falta 1" : `faltam ${line.installments_left}`}`
+  } else if (Number(line.monthly_flow) >= 0) return null
+  return <p className="text-xs text-muted-foreground">{text}</p>
 }
 
 function Flow({ value }: { value: string }) {

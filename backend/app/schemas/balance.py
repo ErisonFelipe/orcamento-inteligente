@@ -2,6 +2,7 @@
 Schemas Pydantic do balanço patrimonial.
 """
 
+from datetime import date
 from decimal import Decimal
 from typing import Annotated, Literal
 
@@ -17,6 +18,8 @@ class BalanceItemWrite(BaseModel):
     name: Annotated[str, Field(min_length=1, max_length=100)]
     value: Annotated[Decimal, Field(ge=0, max_digits=12, decimal_places=2)]
     monthly_flow: Annotated[Decimal, Field(max_digits=12, decimal_places=2)] = Decimal(0)
+    # Só para dívidas: a partir desta data, as parcelas entram nas transações.
+    next_due: date | None = None
 
 
 class BalanceLine(BaseModel):
@@ -24,6 +27,8 @@ class BalanceLine(BaseModel):
     name: str
     value: Decimal
     monthly_flow: Decimal
+    next_due: date | None = None  # próxima parcela lançada nas transações
+    installments_left: int = 0
 
 
 class Verdict(BaseModel):

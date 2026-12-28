@@ -52,6 +52,11 @@ class Transaction(Owned, Base):
         nullable=True,
     )
     
+    # Preenchido nas parcelas de uma dívida do balanço (veja services/debt.py).
+    balance_item_id: Mapped[int | None] = mapped_column(
+        ForeignKey("balance_items.id", ondelete="SET NULL"), nullable=True, index=True,
+    )
+
     date: Mapped[date] = mapped_column(Date, nullable=False)
 
     # Dinheiro trocando de conta do mesmo dono (veja OwnName). Conta no saldo,

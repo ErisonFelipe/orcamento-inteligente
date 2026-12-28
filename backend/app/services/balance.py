@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.models import AccountOpening, BalanceItem, Investment, InvestmentTransfer, Transaction, TransactionType
 from app.schemas.balance import BalanceLine, BalanceSheet, Verdict
+from app.services import debt
 from app.services.projection import ZERO, Entry, project
 
 # Patrimônio de 25 anos de despesas é a referência usual de independência
@@ -72,8 +73,11 @@ def get_balance(db: Session, entries: list[Entry], today: date) -> BalanceSheet:
     projection = project(entries, today, months=0, balance_offset=balance_offset(db))
     cash = projection.current_balance
     invested = total_invested(db)
-    # Compra parcelada é dívida assumida: as parcelas a vencer são passivo.
-    installments = sum((e.amount for e in entries if e.is_installment and e.date > today), ZERO)
+    # Compra parcelada é dívida assumida: as parcelas a vencer são passivo. As
+    # das dívidas cadastradas ficam de fora, porque a própria dívida já aparece.
+    installments = sum(
+        (e.amount for e in entries if e.is_installment and e.date > today and e.balance_item_id is None), ZERO
+    )
 
     def automatic(name: str, value: Decimal) -> list[BalanceLine]:
         return [BalanceLine(id=None, name=name, value=value, monthly_flow=ZERO)] if value > 0 else []
@@ -81,9 +85,17 @@ def get_balance(db: Session, entries: list[Entry], today: date) -> BalanceSheet:
     assets = automatic("Saldo em conta", cash) + automatic("Investimentos", invested)
     liabilities = automatic("Saldo negativo em conta", -cash) + automatic("Parcelas a vencer", installments)
 
-    items = list(db.scalars(select(BalanceItem).order_by(BalanceItem.value.desc(), BalanceItem.id)))
-    for item in items:
-        line = BalanceLine(id=item.id, name=item.name, value=item.value, monthly_flow=item.monthly_flow)
+    schedules = debt.get_schedules(db, today)
+    items = []
+    for item in db.scalars(select(BalanceItem).order_by(BalanceItem.value.desc(), BalanceItem.id)):
+        schedule = schedules.get(item.id, debt.Schedule())
+        value = debt.outstanding(item, schedule)
+        paid_off = schedule.paid > 0 and value == 0
+        line = BalanceLine(
+            id=item.id, name=item.name, value=value, monthly_flow=ZERO if paid_off else item.monthly_flow,
+            next_due=schedule.next_due, installments_left=schedule.left_count,
+        )
+        items.append(line)
         (assets if item.kind == "asset" else liabilities).append(line)
 
     total_assets = sum((line.value for line in assets), ZERO)

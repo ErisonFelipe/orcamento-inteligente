@@ -6,6 +6,7 @@ export interface BalanceItemWrite {
   name: string
   value: string
   monthly_flow: string
+  next_due: string | null
 }
 
 export interface BalanceLine {
@@ -13,6 +14,9 @@ export interface BalanceLine {
   name: string
   value: string
   monthly_flow: string
+  /** Próxima parcela lançada nas transações. */
+  next_due: string | null
+  installments_left: number
 }
 
 export interface BalanceSheet {
