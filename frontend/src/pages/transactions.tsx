@@ -5,6 +5,7 @@ import { toast } from "sonner"
 
 import { useTransactions, useClearAllTransactions } from "@/hooks/use-transactions"
 import { useDebounce } from "@/hooks/use-debounce"
+import { formatDate } from "@/lib/format"
 import { MonthSelector } from "@/components/layout/month-selector"
 import { TransactionsSummary } from "@/components/transactions/transactions-summary"
 import { TransactionsList } from "@/components/transactions/transactions-list"
@@ -145,6 +146,7 @@ export function TransactionsPage() {
             month={currentDate.month} 
             year={currentDate.year} 
             onChange={handleMonthChange} 
+            label={!dateFrom && dateTo ? `Tudo até ${formatDate(dateTo)}` : undefined}
           />
           
           {/* MODAL CONTROLADO PELO ESTADO */}
@@ -200,7 +202,7 @@ export function TransactionsPage() {
 
             {(data?.items?.length ?? 0) === 0 ? (
               <div className="mt-6">
-                <TransactionsEmpty />
+                <TransactionsEmpty isFiltered={Boolean(type || category)} />
               </div>
             ) : (
               <div className="mt-6 space-y-4">

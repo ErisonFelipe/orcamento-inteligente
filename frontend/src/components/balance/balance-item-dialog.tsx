@@ -7,7 +7,7 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { useDeleteBalanceItem, useSaveBalanceItem } from "@/hooks/use-balance"
+import { useSaveBalanceItem } from "@/hooks/use-balance"
 import { addMonths, formatDate, toIsoDate } from "@/lib/format"
 import type { BalanceKind, BalanceLine } from "@/types/balance"
 
@@ -50,8 +50,6 @@ export function BalanceItemDialog({ kind, line, onClose }: BalanceItemDialogProp
   )
   const [nextDue, setNextDue] = useState(line?.next_due ?? "")
   const save = useSaveBalanceItem()
-  const remove = useDeleteBalanceItem()
-  const isPending = save.isPending || remove.isPending
   const isAsset = kind === "asset"
   const hasInstallments = !isAsset && direction === "out" && Number(value) > 0
   const count = hasInstallments && Number(flow) > 0 ? Math.ceil(toCents(value) / toCents(flow)) : 0
@@ -71,16 +69,6 @@ export function BalanceItemDialog({ kind, line, onClose }: BalanceItemDialogProp
       onClose()
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Erro ao salvar")
-    }
-  }
-
-  async function handleRemove(id: number) {
-    try {
-      await remove.mutateAsync(id)
-      toast.success("Item excluído", { description: name })
-      onClose()
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Erro ao excluir")
     }
   }
 
@@ -151,13 +139,8 @@ export function BalanceItemDialog({ kind, line, onClose }: BalanceItemDialogProp
           )}
         </form>
 
-        <DialogFooter className="gap-2">
-          {line?.id != null && (
-            <Button type="button" variant="outline" disabled={isPending} onClick={() => handleRemove(line.id as number)}>
-              Excluir
-            </Button>
-          )}
-          <Button type="submit" form="balance-form" disabled={isPending}>
+        <DialogFooter>
+          <Button type="submit" form="balance-form" disabled={save.isPending}>
             {save.isPending ? "Salvando..." : "Salvar"}
           </Button>
         </DialogFooter>

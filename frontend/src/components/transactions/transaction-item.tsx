@@ -57,7 +57,7 @@ export function TransactionItem({ transaction }: TransactionItemProps) {
   }
 
   return (
-    <div className="group grid grid-cols-[1fr_auto] md:grid-cols-[2fr_1fr_1fr_auto] items-center gap-4 rounded-lg border border-border bg-card p-4 transition-colors hover:bg-accent/50">
+    <div className="grid grid-cols-[1fr_auto] md:grid-cols-[2fr_1fr_1fr_auto] items-center gap-4 rounded-lg border border-border bg-card p-4 transition-colors hover:bg-accent/50">
       
       {/* Coluna 1: Ícone + Descrição + Categoria */}
       <div className="flex items-center gap-4 min-w-0">
@@ -111,8 +111,8 @@ export function TransactionItem({ transaction }: TransactionItemProps) {
         </p>
       </div>
 
-      {/* Coluna 4: Ações (Sempre visível no mobile, hover no desktop) */}
-      <div className="flex items-center justify-end gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
+      {/* Coluna 4: Ações */}
+      <div className="flex items-center justify-end gap-1">
         <Button
           variant="ghost"
           size="icon"
