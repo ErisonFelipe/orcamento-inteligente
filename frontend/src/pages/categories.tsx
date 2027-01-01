@@ -5,6 +5,7 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
+import { CategoryIcon } from "@/components/categories/category-icon"
 import { CategoryFormDialog } from "@/components/categories/category-form-dialog"
 import { useCategories, useDeleteCategory } from "@/hooks/use-categories"
 import type { CategoryRead } from "@/types/category"
@@ -106,14 +107,9 @@ export function CategoriesPage() {
                 className="absolute top-0 left-0 w-full h-1.5" 
                 style={{ backgroundColor: category.color }} 
               />
-              <CardContent className="p-4 flex items-center justify-between mt-1">
+              <CardContent className="p-4 flex flex-row items-center justify-between mt-1">
                 <div className="flex items-center gap-3">
-                  <div 
-                    className="h-10 w-10 rounded-full flex items-center justify-center text-white font-bold shadow-sm"
-                    style={{ backgroundColor: category.color }}
-                  >
-                    {category.name.charAt(0).toUpperCase()}
-                  </div>
+                  <CategoryIcon name={category.name} color={category.color} className="size-10" />
                   <span className="font-medium">{category.name}</span>
                 </div>
                 

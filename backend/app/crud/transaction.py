@@ -1,6 +1,6 @@
 from datetime import date
 from decimal import Decimal
-from sqlalchemy import func, select, case
+from sqlalchemy import ColumnElement, and_, func, select, case
 from sqlalchemy.orm import Session, joinedload
 
 from app.models.category import Category
@@ -28,6 +28,24 @@ def get(db: Session, transaction_id: int) -> Transaction | None:
     return db.scalars(stmt).first()
 
 
+UNCATEGORIZED = "sem categoria"
+
+
+def _category_filter(db: Session, text: str) -> ColumnElement[bool]:
+    """
+    O nome completo de uma categoria traz só ela: "Casa" não inclui "Casamento".
+    Qualquer outro texto procura em parte do nome.
+    """
+    exact = db.scalars(select(Category.id).where(func.lower(Category.name) == text.lower())).all()
+    if exact:
+        return Transaction.category_id.in_(exact)
+    if text.lower() == UNCATEGORIZED:
+        # Transferência entre contas próprias não precisa de categoria.
+        return and_(Transaction.category_id.is_(None), ~Transaction.own_transfer)
+    partial = db.scalars(select(Category.id).where(Category.name.ilike(f"%{text}%"))).all()
+    return Transaction.category_id.in_(partial)
+
+
 def get_multi(
     db: Session,
     *,
@@ -49,7 +67,8 @@ def get_multi(
     if date_to is not None:
         items_query = items_query.where(Transaction.date <= date_to)
     if category is not None:
-        items_query = items_query.join(Category).where(Category.name.ilike(f"%{category}%"))
+        in_category = _category_filter(db, category)
+        items_query = items_query.where(in_category)
 
     # 2. Contagem total
     total = db.scalar(select(func.count()).select_from(items_query.subquery())) or 0
@@ -66,8 +85,8 @@ def get_multi(
         income_query = income_query.where(Transaction.date <= date_to)
         expense_query = expense_query.where(Transaction.date <= date_to)
     if category is not None:
-        income_query = income_query.join(Category).where(Category.name.ilike(f"%{category}%"))
-        expense_query = expense_query.join(Category).where(Category.name.ilike(f"%{category}%"))
+        income_query = income_query.where(in_category)
+        expense_query = expense_query.where(in_category)
 
     # Se o usuário filtrou por tipo, a soma do outro tipo é zero
     total_income = Decimal(0)
