@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { useCreateBulkTransaction, useCreateTransaction, useUpdateTransaction } from "@/hooks/use-transactions"
+import { useAccounts, useCreateBulkTransaction, useCreateTransaction, useUpdateTransaction } from "@/hooks/use-transactions"
 import { useCategories } from "@/hooks/use-categories"
 import { useDebounce } from "@/hooks/use-debounce"
 import { transactionsApi } from "@/services/api"
@@ -28,6 +28,7 @@ const emptyValues = (): TransactionFormValues => ({
   amount: "",
   type: "expense",
   category_id: null,
+  account: "",
   date: toIsoDate(),
 })
 
@@ -37,6 +38,7 @@ function valuesFromTransaction(t: TransactionRead): TransactionFormValues {
     amount: t.amount,
     type: t.type,
     category_id: t.category_id ?? null,
+    account: t.account ?? "",
     date: t.date,
   }
 }
@@ -63,6 +65,8 @@ export function TransactionFormDialog({ open, onOpenChange, transaction }: Trans
   // BLINDAGEM AQUI: Garante que categories sempre será um array
   const { data: rawCategories } = useCategories()
   const categories = Array.isArray(rawCategories) ? rawCategories : []
+
+  const { data: accounts = [] } = useAccounts()
 
   const isSubmitting = createMutation.isPending || updateMutation.isPending || createBulkMutation.isPending
 
@@ -333,6 +337,15 @@ export function TransactionFormDialog({ open, onOpenChange, transaction }: Trans
                 </Select>
               )}
             />
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="account">Conta ou banco (opcional)</Label>
+            <Input id="account" list="account-options" placeholder="Ex.: Nubank" autoComplete="off" {...form.register("account")} />
+            <datalist id="account-options">
+              {accounts.map((name) => <option key={name} value={name} />)}
+            </datalist>
+            {form.formState.errors.account && <p className="text-xs text-destructive">{form.formState.errors.account.message}</p>}
           </div>
         </form>
 

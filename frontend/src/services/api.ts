@@ -2,7 +2,10 @@ import axios, { AxiosError } from "axios"
 
 import type {
   TransactionCreate,
+  BulkResult,
+  ExportFormat,
   TransactionFilters,
+  TransactionListQuery,
   TransactionListResult,
   TransactionRead,
   TransactionUpdate,
@@ -48,6 +51,8 @@ const api = axios.create({
   baseURL: API_BASE_URL,
   timeout: 10_000,
   headers: { "Content-Type": "application/json" },
+  // Lista vira parâmetro repetido (category=A&category=B), como a API espera.
+  paramsSerializer: { indexes: null },
 })
 
 api.interceptors.response.use(
@@ -120,7 +125,7 @@ export const authApi = {
 // ============================================================
 
 export const transactionsApi = {
-  async list(filters: TransactionFilters = {}): Promise<TransactionListResult> {
+  async list(filters: TransactionListQuery = {}): Promise<TransactionListResult> {
     const response = await api.get<TransactionListResult>("/transactions", {
       params: filters,
     })
@@ -147,8 +152,43 @@ export const transactionsApi = {
     return response.data
   },
 
-  async delete(id: number, series: boolean): Promise<void> {
-    await api.delete(`/transactions/${id}`, { params: { series } })
+  async getIds(filters: TransactionFilters): Promise<number[]> {
+    const response = await api.get<number[]>("/transactions/ids", { params: filters })
+    return response.data
+  },
+
+  async getAccounts(): Promise<string[]> {
+    const response = await api.get<string[]>("/transactions/accounts")
+    return response.data
+  },
+
+  async deleteMany(ids: number[]): Promise<BulkResult> {
+    const response = await api.post<BulkResult>("/transactions/actions/delete", { ids })
+    return response.data
+  },
+
+  async updateMany(ids: number[], changes: { category_id?: number | null; account?: string | null }): Promise<BulkResult> {
+    const response = await api.post<BulkResult>("/transactions/actions/update", { ids, ...changes })
+    return response.data
+  },
+
+  async payMany(ids: number[]): Promise<BulkResult> {
+    const response = await api.post<BulkResult>("/transactions/actions/pay", { ids })
+    return response.data
+  },
+
+  async repeatMany(ids: number[], months: number): Promise<BulkResult> {
+    const response = await api.post<BulkResult>("/transactions/actions/repeat", { ids, months })
+    return response.data
+  },
+
+  async undo(undoId: number): Promise<void> {
+    await api.post(`/transactions/undo/${undoId}`)
+  },
+
+  async exportFile(ids: number[], format: ExportFormat): Promise<Blob> {
+    const response = await api.post<Blob>("/transactions/export", { ids, format }, { responseType: "blob" })
+    return response.data
   },
 
   async predictCategory(description: string): Promise<TransactionPredictResult> {
@@ -164,8 +204,9 @@ export const transactionsApi = {
     return response.data
   },
 
-  async clearAll(): Promise<void> {
-    await api.delete("/transactions/clear-all")
+  async clearAll(): Promise<BulkResult> {
+    const response = await api.delete<BulkResult>("/transactions/clear-all")
+    return response.data
   },
 
   async getCalendar(month: number, year: number): Promise<TransactionRead[]> {

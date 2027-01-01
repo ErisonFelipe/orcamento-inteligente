@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { useCalendarTransactions } from "@/hooks/use-transactions"
-import { formatCurrency, toIsoDate } from "@/lib/format"
+import { formatTransactionAmount, toIsoDate } from "@/lib/format"
 import { Calendar } from "@/components/ui/calendar"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { MonthSelector } from "@/components/layout/month-selector"
@@ -96,7 +96,7 @@ export function CalendarPage() {
                       <p className="text-xs text-muted-foreground">{t.own_transfer ? "Entre suas contas" : t.category?.name || "Sem categoria"}</p>
                     </div>
                     <p className={`font-bold ${t.type === "income" ? "text-income" : "text-expense"}`}>
-                      {t.type === "income" ? "+" : "-"} {formatCurrency(t.amount)}
+                      {formatTransactionAmount(t.amount, t.type)}
                     </p>
                   </div>
                 ))}

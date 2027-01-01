@@ -14,6 +14,8 @@ export const transactionFormSchema = z.object({
   // Mudou de string para number | null
   category_id: z.number().nullable().optional(), 
   
+  account: z.string().trim().max(100, "Máximo de 100 caracteres"),
+
   date: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, "Formato inválido (AAAA-MM-DD)")
@@ -28,6 +30,7 @@ export function toCreatePayload(values: TransactionFormValues): TransactionCreat
     amount: Number(values.amount).toFixed(2),
     type: values.type,
     category_id: values.category_id || null, // Passa o ID ou null
+    account: values.account || null,
     date: values.date,
   }
 }

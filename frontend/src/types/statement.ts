@@ -10,6 +10,8 @@ export interface ImportItem {
   type: TransactionType
   date: string
   category_id: number | null
+  /** Nome da conta, gravado na transação. */
+  account?: string | null
 }
 
 export interface StatementItem extends ImportItem {
