@@ -2,6 +2,7 @@ import { useState } from "react"
 import { Link } from "react-router-dom"
 
 import { BudgetAlerts } from "@/components/budgets/budget-alerts"
+import { MonthCard } from "@/components/home/month-card"
 import { FutureCard, HistoryChart } from "@/components/home/months-charts"
 import { TodayCards } from "@/components/home/today-cards"
 import { MonthSelector } from "@/components/layout/month-selector"
@@ -13,7 +14,7 @@ import { useDashboardSummary, useFinancialProjection } from "@/hooks/use-dashboa
 import { useOrganizeOverview } from "@/hooks/use-organize"
 import { formatCurrency } from "@/lib/format"
 import { cn } from "@/lib/utils"
-import type { CategoryExpense, DashboardSummary } from "@/types/dashboard"
+import type { CategoryExpense } from "@/types/dashboard"
 import type { OrganizeOverview } from "@/types/organize"
 
 const MAX_CATEGORIES = 6
@@ -22,7 +23,6 @@ export function DashboardPage() {
   const today = new Date()
   const [month, setMonth] = useState(today.getMonth() + 1)
   const [year, setYear] = useState(today.getFullYear())
-  const isCurrentMonth = month === today.getMonth() + 1 && year === today.getFullYear()
 
   const summary = useDashboardSummary(month, year)
   const projection = useFinancialProjection()
@@ -54,8 +54,8 @@ export function DashboardPage() {
       <BudgetAlerts month={month} year={year} />
       {summary.data ? (
         <div className="grid items-start gap-4 lg:grid-cols-2">
-          <MonthCard data={summary.data} isCurrent={isCurrentMonth} />
-          <CategoriesCard items={summary.data.expenses_by_category} />
+          <MonthCard data={summary.data} month={month} year={year} />
+          <CategoriesCard items={summary.data.expenses_by_category} spent={Number(summary.data.done.expense)} />
         </div>
       ) : <Skeleton className="h-64 w-full rounded-xl" />}
 
@@ -97,44 +97,7 @@ function PendingCard({ organize }: { organize: OrganizeOverview }) {
   )
 }
 
-function MonthCard({ data, isCurrent }: { data: DashboardSummary; isCurrent: boolean }) {
-  const income = Number(data.month_income)
-  const expense = Number(data.month_expense)
-  const result = income - expense
-  const remaining = Number(data.forecast?.projected_expense ?? 0) - Number(data.forecast?.current_expense ?? 0)
-
-  return (
-    <Card>
-      <CardContent>
-        <h3 className="mb-2 font-semibold">Entrou e saiu</h3>
-        <dl className="text-sm">
-          <Line label="Entrou" value={formatCurrency(income)} />
-          <Line label="Saiu" value={formatCurrency(expense)} />
-          <div className="mt-1 flex justify-between gap-4 border-t border-border pt-3 text-base font-semibold">
-            <dt>{result >= 0 ? "Sobrou" : "Faltou"}</dt>
-            <dd className={result >= 0 ? "text-income" : "text-expense"}>{formatCurrency(Math.abs(result))}</dd>
-          </div>
-        </dl>
-        {isCurrent && remaining > 0 && (
-          <p className="mt-3 text-sm text-muted-foreground">
-            Pelo seu histórico, ainda devem sair cerca de {formatCurrency(remaining)} até o fim do mês.
-          </p>
-        )}
-      </CardContent>
-    </Card>
-  )
-}
-
-function Line({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex justify-between gap-4 py-2">
-      <dt>{label}</dt>
-      <dd className="font-medium">{value}</dd>
-    </div>
-  )
-}
-
-function CategoriesCard({ items }: { items: CategoryExpense[] }) {
+function CategoriesCard({ items, spent }: { items: CategoryExpense[]; spent: number }) {
   const total = items.reduce((sum, item) => sum + Number(item.total), 0)
   const shown = items.slice(0, MAX_CATEGORIES).map((item) => ({ name: item.name, total: Number(item.total) }))
   const rest = items.slice(MAX_CATEGORIES).reduce((sum, item) => sum + Number(item.total), 0)
@@ -145,6 +108,9 @@ function CategoriesCard({ items }: { items: CategoryExpense[] }) {
     <Card>
       <CardContent>
         <h3 className="mb-3 font-semibold">Para onde foi o dinheiro</h3>
+        {total - spent >= 0.01 && (
+          <p className="text-sm text-muted-foreground">Inclui o que já está lançado para os próximos dias.</p>
+        )}
         {shown.length === 0 && <p className="text-sm text-muted-foreground">Nenhuma despesa neste mês.</p>}
         <ul className="space-y-3">
           {shown.map((item) => (

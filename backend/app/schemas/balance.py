@@ -54,7 +54,7 @@ class BalanceSheet(BaseModel):
     # extrato ou digitado pela pessoa.
     cash: Decimal
     cash_is_set: bool
-    # Receitas lançadas para depois de hoje, ainda neste mês.
+    # Receitas que ainda devem entrar neste mês, lançadas ou esperadas.
     month_income_left: Decimal
 
     # Médias mensais dos últimos meses completos.

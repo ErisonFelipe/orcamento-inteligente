@@ -18,6 +18,7 @@ from app.schemas.dashboard import (
     CategoryExpense, 
     DashboardSummary, 
     MonthlySummary, 
+    MonthTotals,
     ForecastInfo,
     AnnualWealthSummary, 
     InsightsResponse, 
@@ -34,7 +35,7 @@ from app.schemas.dashboard import (
     ExpenseIncrease,
 )
 from app.services.balance import balance_offset, total_invested
-from app.services.projection import Entry, Projection, project
+from app.services.projection import PARTIAL_MONTH_DAY, Entry, Projection, project, rest_of_month, totals
 
 router = APIRouter(prefix="/dashboard", tags=["dashboard"])
 
@@ -142,6 +143,17 @@ def get_dashboard_summary(
     history_result = db.execute(stmt_history).all()
     monthly_summary = [MonthlySummary(month=row.month, income=row.income, expense=row.expense) for row in history_result]
 
+    entries = load_entries(db)
+    done = totals(entries, first_day, min(last_day, today))
+    left = totals(entries, max(first_day, today + timedelta(days=1)), last_day)
+    previous = None
+    if first_day <= today:
+        _, _, previous_start, previous_end, _ = comparison_periods(target_month, target_year, today)
+        oldest = min((e.date for e in entries), default=today)
+        # Um extrato que começa no meio do mês faria a comparação parecer um salto.
+        if oldest <= previous_start.replace(day=PARTIAL_MONTH_DAY):
+            previous = totals(entries, previous_start, previous_end)
+
     current_expense = month_expense
     daily_average = Decimal(0)
     projected_expense = month_expense
@@ -151,7 +163,9 @@ def get_dashboard_summary(
     
     if target_month == today.month and target_year == today.year:
         current_day = today.day
-        month_forecast = project(load_entries(db), today, months=0).current_month
+        projection = project(entries, today, months=0)
+        month_forecast = projection.current_month
+        left = rest_of_month(entries, projection, today)
         current_expense = db.scalar(
             select(func.sum(Transaction.amount))
             .where(Transaction.type == TransactionType.EXPENSE, ~Transaction.own_transfer)
@@ -176,6 +190,9 @@ def get_dashboard_summary(
     return DashboardSummary(
         expenses_by_category=expenses_by_category, monthly_summary=monthly_summary,
         month_income=month_income, month_expense=month_expense,
+        done=MonthTotals(income=done.income, expense=done.expense),
+        left=MonthTotals(income=left.income, expense=left.expense),
+        previous=MonthTotals(income=previous.income, expense=previous.expense) if previous else None,
         forecast=forecast, total_invested=total_invested(db)
     )
 

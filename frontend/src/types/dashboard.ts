@@ -21,11 +21,22 @@ export interface ForecastInfo {
   alert_message: string | null;
 }
 
+export interface MonthTotals {
+  income: string;
+  expense: string;
+}
+
 export interface DashboardSummary {
   expenses_by_category: CategoryExpense[];
   monthly_summary: MonthlySummary[];
   month_income: string;
   month_expense: string;
+  /** Até hoje. */
+  done: MonthTotals;
+  /** O que ainda deve acontecer até o fim do mês. */
+  left: MonthTotals;
+  /** O mesmo período do mês anterior; null se os registros não o cobrem. */
+  previous: MonthTotals | null;
   forecast: ForecastInfo | null;
   total_invested: string;
 }

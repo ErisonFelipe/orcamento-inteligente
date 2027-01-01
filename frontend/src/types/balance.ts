@@ -29,7 +29,7 @@ export interface BalanceSheet {
   cash: string
   /** Se o saldo já foi conferido com o banco, pelo extrato ou digitado. */
   cash_is_set: boolean
-  /** Receitas lançadas para depois de hoje, ainda neste mês. */
+  /** Receitas que ainda devem entrar neste mês, lançadas ou esperadas. */
   month_income_left: string
   monthly_income: string
   monthly_expense: string
