@@ -261,7 +261,7 @@ function Row({ label, value, negative = false, total = false, tone }: RowProps) 
   return (
     <div className={cn("flex justify-between gap-4 py-2 text-sm", total && "border-t border-border pt-3 font-semibold")}>
       <span>{label}</span>
-      <span className={tone}>{negative && Number(value) > 0 && "- "}{formatCurrency(value)}</span>
+      <span className={tone}>{negative && Number(value) > 0 && "-"}{formatCurrency(value)}</span>
     </div>
   )
 }

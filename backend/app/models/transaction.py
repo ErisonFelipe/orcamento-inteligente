@@ -57,6 +57,9 @@ class Transaction(Owned, Base):
         ForeignKey("balance_items.id", ondelete="SET NULL"), nullable=True, index=True,
     )
 
+    # Banco ou conta por onde o dinheiro passou. Vem do extrato ou é digitado.
+    account: Mapped[str | None] = mapped_column(String(100), nullable=True)
+
     date: Mapped[date] = mapped_column(Date, nullable=False)
 
     # Dinheiro trocando de conta do mesmo dono (veja OwnName). Conta no saldo,

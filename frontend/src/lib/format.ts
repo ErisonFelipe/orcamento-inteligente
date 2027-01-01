@@ -44,15 +44,20 @@ export function formatCurrency(value: string | number): string {
  * Formata com sinal (+/-) baseado no tipo da transação.
  *
  * Exemplos:
- *   formatTransactionAmount("5000.00", "income")  -> "+ R$ 5.000,00"
- *   formatTransactionAmount("42.75",  "expense")  -> "- R$ 42,75"
+ *   formatTransactionAmount("5000.00", "income")  -> "+R$ 5.000,00"
+ *   formatTransactionAmount("42.75",  "expense")  -> "-R$ 42,75"
  */
 export function formatTransactionAmount(
   amount: string,
   type: TransactionType,
 ): string {
   const sign = type === "income" ? "+" : "-"
-  return `${sign} ${formatCurrency(amount)}`
+  return `${sign}${formatCurrency(amount)}`
+}
+
+/** Valor com sinal: "+R$ 10,00", "-R$ 10,00" ou "R$ 0,00". */
+export function formatSigned(value: string | number): string {
+  return `${Number(value) > 0 ? "+" : ""}${formatCurrency(value)}`
 }
 
 // ============================================================
@@ -84,6 +89,24 @@ export function formatDate(isoDate: string): string {
   if (!year || !month || !day || month < 1 || month > 12) return isoDate
   const monthName = MONTHS_PT_SHORT[month - 1]
   return `${String(day).padStart(2, "0")} ${monthName} ${year}`
+}
+
+const MONTHS_PT = [
+  "janeiro", "fevereiro", "março", "abril", "maio", "junho",
+  "julho", "agosto", "setembro", "outubro", "novembro", "dezembro",
+] as const
+
+/** "2027-01-20" -> "janeiro de 2027". */
+export function formatMonth(isoDate: string): string {
+  const [year, month] = isoDate.split("-").map(Number)
+  return `${MONTHS_PT[month - 1]} de ${year}`
+}
+
+/** "2027-01-20" -> "20 de janeiro", com o ano se não for o atual. */
+export function formatDay(isoDate: string): string {
+  const [year, month, day] = isoDate.split("-").map(Number)
+  const suffix = year === new Date().getFullYear() ? "" : ` de ${year}`
+  return `${day} de ${MONTHS_PT[month - 1]}${suffix}`
 }
 
 // ============================================================

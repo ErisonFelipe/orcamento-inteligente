@@ -1,9 +1,13 @@
-import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query"
+import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query"
+import { toast } from "sonner"
 
+import { toIsoDate } from "@/lib/format"
 import { transactionsApi } from "@/services/api"
 import type {
+  BulkResult,
+  ExportFormat,
   TransactionCreate,
-  TransactionFilters,
+  TransactionListQuery,
   TransactionUpdate,
   TransactionBulkCreate,
 } from "@/types/transaction"
@@ -11,7 +15,7 @@ import type {
 export const transactionKeys = {
   all: ["transactions"] as const,
   lists: () => [...transactionKeys.all, "list"] as const,
-  list: (filters: TransactionFilters) =>
+  list: (filters: TransactionListQuery) =>
     [...transactionKeys.lists(), filters] as const,
   details: () => [...transactionKeys.all, "detail"] as const,
   detail: (id: number) => [...transactionKeys.details(), id] as const,
@@ -28,10 +32,20 @@ export function invalidateFinancialData(queryClient: QueryClient) {
   queryClient.invalidateQueries({ queryKey: ["openings"] })
 }
 
-export function useTransactions(filters: TransactionFilters = {}) {
+/** Com `keepPrevious`, a lista atual fica na tela enquanto a nova carrega. */
+export function useTransactions(filters: TransactionListQuery = {}, { keepPrevious = false } = {}) {
   return useQuery({
     queryKey: transactionKeys.list(filters),
     queryFn: () => transactionsApi.list(filters),
+    placeholderData: keepPrevious ? keepPreviousData : undefined,
+  })
+}
+
+/** Nomes das contas já usadas nas transações. */
+export function useAccounts() {
+  return useQuery({
+    queryKey: [...transactionKeys.all, "accounts"],
+    queryFn: () => transactionsApi.getAccounts(),
   })
 }
 
@@ -73,13 +87,67 @@ export function useUpdateTransaction() {
   })
 }
 
-export function useDeleteTransaction() {
+type UndoableAction = {
+  run: () => Promise<BulkResult>
+  done: (count: number) => string
+  /** Aviso para quando nenhuma transação precisou mudar. */
+  nothing?: string
+}
+
+/** Exclusões e ações em massa: avisa o que foi feito e oferece "Desfazer". */
+export function useUndoableAction() {
   const queryClient = useQueryClient()
+
+  function refresh() {
+    invalidateFinancialData(queryClient)
+    queryClient.invalidateQueries({ queryKey: ["investments"] })
+  }
+
+  async function undo(undoId: number) {
+    try {
+      await transactionsApi.undo(undoId)
+      toast.success("Pronto, tudo como antes")
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Não foi possível desfazer")
+    }
+    refresh()
+  }
+
   return useMutation({
-    mutationFn: ({ id, series }: { id: number; series: boolean }) => transactionsApi.delete(id, series),
-    onSuccess: () => {
-      invalidateFinancialData(queryClient)
+    mutationFn: ({ run }: UndoableAction) => run(),
+    onSuccess: ({ count, undo_id }, { done, nothing }) => {
+      refresh()
+      if (undo_id === null) {
+        toast.info(nothing ?? "Nada mudou")
+        return
+      }
+      toast.success(done(count), {
+        duration: 10_000,
+        action: { label: "Desfazer", onClick: () => void undo(undo_id) },
+      })
     },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : "Não foi possível concluir")
+    },
+  })
+}
+
+/** Baixa as transações em um arquivo. */
+export function useExportTransactions() {
+  return useMutation({
+    mutationFn: async ({ getIds, format }: { getIds: () => Promise<number[]>; format: ExportFormat }) => {
+      const ids = await getIds()
+      if (ids.length === 0) throw new Error("Não há transações para exportar.")
+      const url = URL.createObjectURL(await transactionsApi.exportFile(ids, format))
+      const link = document.createElement("a")
+      link.href = url
+      link.download = `transacoes-${toIsoDate()}.${format}`
+      link.click()
+      URL.revokeObjectURL(url)
+      return ids.length
+    },
+    onSuccess: (count) => toast.success(count === 1 ? "1 transação exportada" : `${count} transações exportadas`),
+    onError: (err) => toast.error(err instanceof Error ? err.message : "Erro ao exportar"),
   })
 }
 
@@ -89,17 +157,6 @@ export function useCreateBulkTransaction() {
     mutationFn: (payload: TransactionBulkCreate) => transactionsApi.createBulk(payload),
     onSuccess: () => {
       invalidateFinancialData(queryClient)
-    },
-  })
-}
-
-export function useClearAllTransactions() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: () => transactionsApi.clearAll(),
-    onSuccess: () => {
-      invalidateFinancialData(queryClient)
-      queryClient.invalidateQueries({ queryKey: ["investments"] })
     },
   })
 }

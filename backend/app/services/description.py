@@ -25,6 +25,17 @@ EXTRA = re.compile(
 )
 
 
+# Forma de pagamento de cada tipo, na ordem de KINDS.
+METHODS = ("pix", "pix", "pix", "transfer", "transfer", "debit", "credit", "boleto")
+
+
+def payment_method(description: str) -> str | None:
+    match = KIND.match(description)
+    if not match:
+        return None
+    return next(method for i, method in enumerate(METHODS) if match[f"k{i}"])
+
+
 def split(description: str) -> tuple[str, str | None]:
     """Título (quem ou o quê) e detalhe (como o dinheiro se moveu)."""
     match = KIND.match(description)

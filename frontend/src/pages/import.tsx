@@ -110,6 +110,7 @@ export function ImportPage() {
       const result = await confirmMutation.mutateAsync({
         items: selected.map(({ external_id, account_id, description, amount, type, date, category_id }) => ({
           external_id, account_id, description, amount, type, date, category_id,
+          account: accounts.get(account_id)?.label.slice(0, 100) ?? null,
         })),
         openings,
       })

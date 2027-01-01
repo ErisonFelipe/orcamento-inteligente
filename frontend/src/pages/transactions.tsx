@@ -1,226 +1,156 @@
-import { useState, useEffect, useMemo } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { useSearchParams } from "react-router-dom"
-import { Trash2, Loader2 } from "lucide-react"
-import { toast } from "sonner"
 
-import { useTransactions, useClearAllTransactions } from "@/hooks/use-transactions"
-import { useDebounce } from "@/hooks/use-debounce"
-import { formatDate } from "@/lib/format"
-import { MonthSelector } from "@/components/layout/month-selector"
-import { TransactionsSummary } from "@/components/transactions/transactions-summary"
-import { TransactionsList } from "@/components/transactions/transactions-list"
+import { BulkBar } from "@/components/transactions/bulk-bar"
+import { PeriodPicker } from "@/components/transactions/period-picker"
 import { TransactionsEmpty } from "@/components/transactions/transactions-empty"
 import { TransactionsError } from "@/components/transactions/transactions-error"
 import { TransactionsFilters } from "@/components/transactions/transactions-filters"
+import { TransactionsList } from "@/components/transactions/transactions-list"
+import { TransactionsMenu } from "@/components/transactions/transactions-menu"
 import { TransactionsPagination } from "@/components/transactions/transactions-pagination"
-import {
-  TransactionsListSkeleton,
-  TransactionsSummarySkeleton,
-} from "@/components/transactions/transactions-states"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog"
-import type { TransactionFilters, TransactionType } from "@/types/transaction"
+import { TransactionsListSkeleton, TransactionsSummarySkeleton } from "@/components/transactions/transactions-states"
+import { TransactionsSummary } from "@/components/transactions/transactions-summary"
+import { Button } from "@/components/ui/button"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { useTransactions } from "@/hooks/use-transactions"
+import { activeFilters, readFilters, readSort, SORTS, type FilterChanges } from "@/lib/transaction-filters"
+import { cn } from "@/lib/utils"
+import { transactionsApi } from "@/services/api"
+import type { TransactionSort } from "@/types/transaction"
 
-const LIMIT = 10
+const PAGE_SIZE = 25
+const PERIOD_KEYS = ["date_from", "date_to", "period"]
 
 export function TransactionsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
-  const clearAllMutation = useClearAllTransactions()
+  const filters = useMemo(() => readFilters(searchParams), [searchParams])
+  const sort = readSort(searchParams)
+  const page = Math.max(1, Math.floor(Number(searchParams.get("page"))) || 1)
+  const active = activeFilters(filters)
 
-  // Estado para controlar o modal de excluir tudo
-  const [isClearDialogOpen, setIsClearDialogOpen] = useState(false)
+  const { data, isLoading, isError, error, refetch, isFetching } = useTransactions(
+    { ...filters, sort, skip: (page - 1) * PAGE_SIZE, limit: PAGE_SIZE }, { keepPrevious: true },
+  )
+  const items = data?.items ?? []
+  const total = data?.total ?? 0
 
-  const page = Number(searchParams.get("page")) || 1
-  const type = (searchParams.get("type") as TransactionType | null) ?? undefined
-  const category = searchParams.get("category") ?? undefined
-  const dateFrom = searchParams.get("date_from") ?? undefined
-  const dateTo = searchParams.get("date_to") ?? undefined
+  // A seleção vale entre páginas, mas não sobrevive a uma troca de filtros:
+  // ninguém quer excluir o que não está mais vendo.
+  const filtersKey = JSON.stringify(filters)
+  const [selection, setSelection] = useState({ filtersKey, ids: new Set<number>() })
+  const selected = selection.filtersKey === filtersKey ? selection.ids : new Set<number>()
+  const setSelected = (ids: Iterable<number>) => setSelection({ filtersKey, ids: new Set(ids) })
+  const isPageSelected = items.length > 0 && items.every((item) => selected.has(item.id))
 
-  const [currentDate, setCurrentDate] = useState(() => {
-    if (dateFrom) {
-      const [y, m] = dateFrom.split("-").map(Number)
-      return { month: m, year: y }
-    }
-    const today = new Date()
-    return { month: today.getMonth() + 1, year: today.getFullYear() }
-  })
-
-  const [searchCategory, setSearchCategory] = useState(category ?? "")
-  const debouncedCategory = useDebounce(searchCategory, 500)
-
-  useEffect(() => {
-    if (!dateFrom && !dateTo && page === 1) {
-      handleMonthChange(currentDate.month, currentDate.year)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dateFrom, dateTo, page])
-
-  useEffect(() => {
-    if (debouncedCategory === (category ?? "")) return
+  function updateParams(changes: FilterChanges, keepPage = false) {
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev)
-      if (debouncedCategory) next.set("category", debouncedCategory)
-      else next.delete("category")
-      next.set("page", "1")
-      return next
-    })
-  }, [debouncedCategory, category, setSearchParams])
-
-  function handleMonthChange(month: number, year: number) {
-    setCurrentDate({ month, year })
-    setSearchParams((prev) => {
-      const next = new URLSearchParams(prev)
-      const from = `${year}-${String(month).padStart(2, '0')}-01`
-      const lastDay = new Date(year, month, 0).getDate()
-      const to = `${year}-${String(month).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`
-      next.set("date_from", from)
-      next.set("date_to", to)
-      next.set("page", "1")
+      for (const [key, value] of Object.entries(changes)) {
+        next.delete(key)
+        for (const item of Array.isArray(value) ? value : value === undefined ? [] : [value]) next.append(key, item)
+      }
+      if (!keepPage) next.delete("page")
       return next
     })
   }
 
-  const filters: TransactionFilters = useMemo(() => {
-    return {
-      skip: (page - 1) * LIMIT,
-      limit: LIMIT,
-      type,
-      category,
-      date_from: dateFrom,
-      date_to: dateTo,
-    }
-  }, [page, type, category, dateFrom, dateTo])
-
-  const { data, isLoading, isError, error, refetch, isFetching } = useTransactions(filters)
-
-  function handleFilterChange(newFilters: TransactionFilters) {
-    setSearchParams((prev) => {
-      const next = new URLSearchParams(prev)
-      Object.entries(newFilters).forEach(([key, value]) => {
-        if (value === undefined || value === "") next.delete(key)
-        else next.set(key, String(value))
-      })
-      next.set("page", "1")
-      return next
-    })
+  /** Limpa tudo menos o período e a ordem. Parcelas da mesma compra voltam ao mês atual. */
+  function clearFilters() {
+    setSearchParams((prev) => new URLSearchParams(
+      [...prev].filter(([key]) => key === "sort" || (!prev.has("series") && PERIOD_KEYS.includes(key))),
+    ))
   }
 
   function handlePageChange(newPage: number) {
-    setSearchParams((prev) => {
-      const next = new URLSearchParams(prev)
-      next.set("page", String(newPage))
-      return next
-    })
+    updateParams({ page: String(newPage) }, true)
     window.scrollTo({ top: 0, behavior: "smooth" })
   }
 
-  function handleClearAll() {
-    clearAllMutation.mutate(undefined, {
-      onSuccess: () => {
-        toast.success("Todas as transações foram excluídas.")
-        setIsClearDialogOpen(false) // Fecha o modal após sucesso
-      },
-      onError: () => {
-        toast.error("Erro ao excluir as transações.")
-        setIsClearDialogOpen(false) // Fecha mesmo com erro para não travar a tela
-      }
-    })
+  function handleSelect(ids: number[], isOn: boolean) {
+    const next = new Set(selected)
+    for (const id of ids) {
+      if (isOn) next.add(id)
+      else next.delete(id)
+    }
+    setSelected(next)
   }
 
-  const totalPages = data ? Math.ceil(data.total / LIMIT) : 0
+  // Excluir o que havia na última página deixaria a pessoa em uma página vazia.
+  const lastPage = Math.max(1, Math.ceil(total / PAGE_SIZE))
+  const isPastEnd = data !== undefined && !isFetching && page > lastPage
+  useEffect(() => {
+    if (isPastEnd) updateParams({ page: String(lastPage) }, true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isPastEnd, lastPage])
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-4">
-        <div className="flex items-center justify-between gap-4">
-          <MonthSelector 
-            month={currentDate.month} 
-            year={currentDate.year} 
-            onChange={handleMonthChange} 
-            label={!dateFrom && dateTo ? `Tudo até ${formatDate(dateTo)}` : undefined}
+    <div className={cn("space-y-6", selected.size > 0 && "pb-24")}>
+      <div className="flex items-start justify-between gap-2">
+        <PeriodPicker filters={filters} onChange={updateParams} />
+        <TransactionsMenu filters={filters} />
+      </div>
+
+      <TransactionsFilters filters={filters} active={active} onChange={updateParams} onClear={clearFilters} />
+
+      {isLoading ? (
+        <>
+          <TransactionsSummarySkeleton />
+          <TransactionsListSkeleton rows={10} />
+        </>
+      ) : isError ? (
+        <TransactionsError error={error} onRetry={() => refetch()} />
+      ) : (
+        <div className={cn("space-y-6", isFetching && "opacity-60 transition-opacity")}>
+          <TransactionsSummary
+            income={Number(data?.total_income ?? 0)} expense={Number(data?.total_expense ?? 0)}
+            isFiltered={active.length > 0} type={filters.type} onTypeChange={(type) => updateParams({ type })}
           />
-          
-          {/* MODAL CONTROLADO PELO ESTADO */}
-          <AlertDialog open={isClearDialogOpen} onOpenChange={setIsClearDialogOpen}>
-            <AlertDialogTrigger className="items-center justify-center gap-2 rounded-md text-sm font-medium transition-colors text-muted-foreground hover:bg-destructive/10 hover:text-destructive h-9 px-3 hidden sm:flex disabled:opacity-50">
-              {clearAllMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
-              Excluir todas
-            </AlertDialogTrigger>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle className="text-destructive">Excluir TODAS as transações?</AlertDialogTitle>
-                <AlertDialogDescription>
-                  Esta ação é <strong>permanente e irreversível</strong>. 
-                  Todo o seu histórico de receitas e despesas será apagado do banco de dados.
-                  Seus investimentos e categorias <strong>não</strong> serão afetados.
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                <AlertDialogAction onClick={handleClearAll} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
-                  Sim, excluir tudo
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
-        </div>
 
-        <TransactionsFilters
-          filters={{ type, category, date_from: dateFrom, date_to: dateTo }}
-          onChange={handleFilterChange}
-          searchCategory={searchCategory}
-          onSearchCategoryChange={setSearchCategory}
-        />
-      </div>
+          {total === 0 ? (
+            <TransactionsEmpty filters={filters} isFiltered={active.length > 0} onClear={clearFilters} />
+          ) : (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pl-3 sm:pl-4">
+                  <input
+                    type="checkbox" className="size-4 accent-primary" aria-label="Selecionar todas desta página"
+                    checked={isPageSelected} onChange={(e) => handleSelect(items.map((item) => item.id), e.target.checked)}
+                  />
+                  <p>
+                    {total} {total === 1 ? "transação encontrada" : "transações encontradas"}
+                    {active.length > 0 && ` · ${active.length} ${active.length === 1 ? "filtro ativo" : "filtros ativos"}`}
+                  </p>
+                  {isPageSelected && selected.size < total && (
+                    <Button
+                      variant="link" size="sm" className="h-auto p-0"
+                      onClick={async () => setSelected(await transactionsApi.getIds(filters))}
+                    >
+                      Selecionar todas as {total}
+                    </Button>
+                  )}
+                </div>
+                <Select value={sort} onValueChange={(value) => updateParams({ sort: value as TransactionSort })}>
+                  <SelectTrigger aria-label="Ordenar por" className="h-9 w-44">
+                    <SelectValue>{SORTS[sort]}</SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {Object.entries(SORTS).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
 
-      <div className={isFetching && !isLoading ? "opacity-60 transition-opacity" : ""}>
-        {isLoading ? (
-          <>
-            <TransactionsSummarySkeleton />
-            <div className="mt-6">
-              <TransactionsListSkeleton rows={LIMIT} />
+              <TransactionsList
+                items={items} dayTotals={data?.day_totals ?? {}} byDay={sort === "date_desc" || sort === "date_asc"}
+                selected={selected} onSelect={handleSelect}
+              />
+              <TransactionsPagination page={page} pageSize={PAGE_SIZE} total={total} onPageChange={handlePageChange} />
             </div>
-          </>
-        ) : isError ? (
-          <TransactionsError error={error} onRetry={() => refetch()} />
-        ) : (
-          <>
-            <TransactionsSummary 
-              income={data?.total_income ?? "0"} 
-              expense={data?.total_expense ?? "0"} 
-              balance={(Number(data?.total_income ?? 0) - Number(data?.total_expense ?? 0)).toFixed(2)} 
-            />
+          )}
+        </div>
+      )}
 
-            {(data?.items?.length ?? 0) === 0 ? (
-              <div className="mt-6">
-                <TransactionsEmpty isFiltered={Boolean(type || category)} />
-              </div>
-            ) : (
-              <div className="mt-6 space-y-4">
-                <p className="text-sm text-muted-foreground">
-                  {data?.total} {data?.total === 1 ? "transação encontrada" : "transações encontradas"}
-                </p>
-                <TransactionsList items={data?.items ?? []} />
-                
-                <TransactionsPagination
-                  currentPage={page}
-                  totalPages={totalPages}
-                  onPageChange={handlePageChange}
-                />
-              </div>
-            )}
-          </>
-        )}
-      </div>
+      {selected.size > 0 && <BulkBar ids={[...selected]} onClear={() => setSelected([])} />}
     </div>
   )
 }

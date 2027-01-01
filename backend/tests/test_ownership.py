@@ -19,6 +19,7 @@ OWNED_TABLES = {m.__tablename__ for base in (Owned, OwnedKey) for m in base.__su
 MONTH = {"month": 12, "year": 2026}
 READS = [
     ("/transactions", {}), ("/transactions", {"category": "Mercado"}), ("/transactions/calendar", MONTH),
+    ("/transactions/ids", {}), ("/transactions/accounts", {}),
     ("/categories", {}), ("/investments", {}), ("/balance", {}), ("/budgets", MONTH), ("/organize", {}),
     ("/imports/openings", {}), ("/simulations/suggestions", {}), ("/dashboard/summary", MONTH),
     ("/dashboard/wealth", {"year": 2026}), ("/dashboard/cashflow", MONTH), ("/dashboard/projection", {}),
@@ -73,7 +74,7 @@ def fill(client):
     ok(client.post("/api/v1/imports", json={
         "items": [{
             "external_id": "e" * 64, "account_id": "a" * 64, "description": "Padaria", "amount": "10.00",
-            "type": "expense", "date": "2026-12-06", "category_id": category,
+            "account": "Nubank", "type": "expense", "date": "2026-12-06", "category_id": category,
         }],
         "openings": [{"account_id": "a" * 64, "label": "Conta", "amount": "1000.00", "date": "2026-10-01"}],
     }))
@@ -127,9 +128,22 @@ def test_nao_altera_dados_de_outra(new_user):
     # Estas não dão erro, mas só valem para a própria conta.
     bia.delete(f"/api/v1/budgets/{category}")
     ok(bia.delete("/api/v1/transactions/clear-all"))
+    mine = {"ids": [ids["transaction"]]}
+    for action, extra in (("delete", {}), ("update", {"account": "x"}), ("pay", {}), ("repeat", {"months": 2})):
+        assert ok(bia.post(f"/api/v1/transactions/actions/{action}", json=mine | extra))["count"] == 0
+    exported = bia.post("/api/v1/transactions/export", json=mine | {"format": "csv"}).text
+    assert len(exported.splitlines()) == 1
     own = ok(bia.post("/api/v1/categories", json={"name": "Minha", "color": "#000000"}))["id"]
     ok(bia.post("/api/v1/organize/categories", json={"transaction_ids": [ids["transaction"]], "category_id": own}))
     assert read_all(ana) == before
+
+
+def test_nao_desfaz_acao_de_outra(new_user):
+    ana, bia = new_user("ana"), new_user("bia")
+    ids = fill(ana)
+    undo_id = ok(ana.post("/api/v1/transactions/actions/delete", json={"ids": [ids["transaction"]]}))["undo_id"]
+    assert bia.post(f"/api/v1/transactions/undo/{undo_id}").status_code == 404
+    ok(ana.post(f"/api/v1/transactions/undo/{undo_id}"))
 
 
 def test_nao_usa_categoria_de_outra(new_user):
@@ -153,7 +167,10 @@ def test_duas_contas_podem_ter_os_mesmos_dados(new_user):
     def without_ids(value):
         if isinstance(value, dict):
             return {k: without_ids(v) for k, v in value.items() if not re.search(r"id$|ids$|_at$", k)}
-        return [without_ids(v) for v in value] if isinstance(value, list) else value
+        if isinstance(value, list):
+            # /transactions/ids é uma lista só de ids: resta comparar a quantidade.
+            return len(value) if value and all(type(v) is int for v in value) else [without_ids(v) for v in value]
+        return value
 
     assert without_ids(read_all(ana)) == without_ids(read_all(bia))
 

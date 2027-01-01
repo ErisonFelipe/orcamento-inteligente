@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react"
-import { useLocation } from "react-router-dom"
-import { Plus, Menu } from "lucide-react"
+import { Link, useLocation } from "react-router-dom"
+import { FileUp, Plus, Menu } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { ModeToggle } from "@/components/mode-toggle"
 import { useTransactionDialog } from "@/contexts/transaction-dialog-context"
 import {
@@ -11,6 +11,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet"
+import { cn } from "@/lib/utils"
 import { SidebarContent } from "./app-sidebar"
 
 type PageInfo = {
@@ -122,6 +123,12 @@ export function AppHeader() {
       </div>
 
       <div className="flex items-center gap-2 shrink-0">
+        {pathname === "/transactions" && (
+          <Link to="/import" className={cn(buttonVariants({ variant: "outline", size: "sm" }), "hidden gap-2 lg:inline-flex")}>
+            <FileUp className="h-4 w-4" />
+            Importar extrato
+          </Link>
+        )}
         <Button
           size="sm" className="gap-2" onClick={openCreate}
           title="Nova transação (tecla N)" aria-keyshortcuts="N"
