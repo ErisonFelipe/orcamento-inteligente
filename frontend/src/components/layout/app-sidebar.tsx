@@ -14,7 +14,11 @@ import {
 import { NavLink } from "react-router-dom"
 import { CalendarDays } from "lucide-react"
 
-import { useSession } from "@/hooks/use-session"
+import { MONTHS_NEEDED } from "@/components/home/forecast-steps"
+import { ProfileMenu } from "@/components/layout/profile-menu"
+import { useFinancialProjection } from "@/hooks/use-dashboard"
+import { useOrganizeOverview } from "@/hooks/use-organize"
+import { countUncategorized } from "@/lib/organize"
 import { cn } from "@/lib/utils"
 
 type NavItem = {
@@ -36,7 +40,7 @@ const navGroups: { title: string | null; items: NavItem[] }[] = [
     title: "Seus dados",
     items: [
       { label: "Importar extrato", to: "/import", icon: FileUp },
-      { label: "Organizar", to: "/organize", icon: ListChecks },
+      { label: "Revisar lançamentos", to: "/organize", icon: ListChecks },
       { label: "Investimentos", to: "/investments", icon: TrendingUp },
     ],
   },
@@ -57,9 +61,27 @@ const navGroups: { title: string | null; items: NavItem[] }[] = [
   },
 ]
 
+/** O que espera uma ação da pessoa, por item do menu. */
+function usePending(): Record<string, { count: number; text: string }> {
+  const { data: organize } = useOrganizeOverview()
+  const { data: projection } = useFinancialProjection()
+  const uncategorized = organize ? countUncategorized(organize) : 0
+  const months = projection ? Math.max(0, MONTHS_NEEDED - projection.history_months) : 0
+  return {
+    "/organize": {
+      count: uncategorized,
+      text: uncategorized === 1 ? "1 transação sem categoria" : `${uncategorized} transações sem categoria`,
+    },
+    "/import": {
+      count: months,
+      text: months === 1 ? "Falta 1 mês de extrato para a previsão" : `Faltam ${months} meses de extrato para a previsão`,
+    },
+  }
+}
+
 // 1. Componente com o conteúdo interno da sidebar (reutilizável)
 export function SidebarContent({ onItemClick }: { onItemClick?: () => void }) {
-  const { data: session } = useSession()
+  const pending = usePending()
 
   return (
     <div className="flex h-full flex-col">
@@ -81,6 +103,7 @@ export function SidebarContent({ onItemClick }: { onItemClick?: () => void }) {
             {group.title && <p className="px-3 pb-1 text-xs font-medium text-muted-foreground">{group.title}</p>}
             {group.items.map((item) => {
               const Icon = item.icon
+              const alert = pending[item.to]
               return (
                 <NavLink
                   key={item.to}
@@ -95,8 +118,17 @@ export function SidebarContent({ onItemClick }: { onItemClick?: () => void }) {
                     )
                   }
                 >
-                  <Icon className="h-4 w-4" />
-                  {item.label}
+                  <Icon className="h-4 w-4 shrink-0" />
+                  <span className="flex-1">{item.label}</span>
+                  {alert?.count > 0 && (
+                    <span
+                      title={alert.text}
+                      className="min-w-5 rounded-full bg-amber-400 px-1.5 text-center text-xs font-semibold leading-5 text-amber-950"
+                    >
+                      <span aria-hidden>{alert.count > 99 ? "99+" : alert.count}</span>
+                      <span className="sr-only">{alert.text}</span>
+                    </span>
+                  )}
                 </NavLink>
               )
             })}
@@ -105,20 +137,17 @@ export function SidebarContent({ onItemClick }: { onItemClick?: () => void }) {
       </nav>
 
       {/* Rodapé */}
-      <div className="border-t border-border p-4">
-        <NavLink to="/settings" onClick={onItemClick} className="block rounded-lg px-3 py-2 hover:bg-accent">
-          <span className="block truncate text-sm font-medium">{session?.user?.name}</span>
-          <span className="block truncate text-xs text-muted-foreground">{session?.user?.email}</span>
-        </NavLink>
+      <div className="border-t border-border p-3">
+        <ProfileMenu onNavigate={onItemClick} />
       </div>
     </div>
   )
 }
 
-// 2. Sidebar para Desktop
+// 2. Sidebar para Desktop. Fica presa à janela: sem isso, o rodapé iria para o fim da página.
 export function AppSidebar() {
   return (
-    <aside className="hidden md:flex w-64 shrink-0 flex-col border-r border-border bg-card">
+    <aside className="sticky top-0 hidden h-svh w-64 shrink-0 flex-col border-r border-border bg-card md:flex">
       <SidebarContent />
     </aside>
   )
