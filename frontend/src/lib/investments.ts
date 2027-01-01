@@ -30,3 +30,21 @@ export function movedFromAccount(original: InvestmentRead, amount: number, origi
     pending_debit: (origin === "pending" ? moved - fromAccount : 0).toFixed(2),
   }
 }
+
+const cents = (value: number) => Math.round(value * 100) / 100
+
+/** Separa o que foi aportado do que rendeu: patrimônio = aportes + rentabilidade. */
+export function summarize(assets: InvestmentRead[], cashItems: InvestmentRead[]) {
+  const sumValues = (items: InvestmentRead[]) => cents(items.reduce((sum, item) => sum + currentValue(item), 0))
+  const applied = sumValues(assets)
+  const cash = sumValues(cashItems)
+  const total = cents(applied + cash)
+  const cost = cents([...assets, ...cashItems].reduce((sum, item) => sum + Number(item.amount), 0))
+  const profit = cents(total - cost)
+  return {
+    applied, cash, total, cost, profit,
+    profitRate: cost > 0 ? profit / cost : null,
+    /** Ativos que ainda valem o que custaram, porque o valor atual nunca foi informado. */
+    outdated: assets.filter((item) => item.current_value === null).length,
+  }
+}

@@ -73,6 +73,7 @@ O **Orçamento Inteligente** vai além de um simples caderno de gastos. Ele foi 
   - Gestão de ativos (Ações, Renda Fixa, etc.).
   - **Aporte é transferência:** sai do saldo em conta, entra no investimento e não conta como despesa. O que ainda não foi debitado fica como "Aguardando débito na conta" até a baixa; o que já existia antes do app não mexe no saldo.
   - O total separa o que está aplicado do que está parado em caixa.
+  - Patrimônio atual, total aportado e rentabilidade aparecem separados: aporte novo não conta como rendimento.
   - **Rateio de Aportes:** Distribuição do valor transferido entre ativos e cálculo automático do "Caixa da Corretora" (sobra).
   - Painel Anual de Patrimônio Líquido.
 - **Balanço patrimonial ("estou rico?"):**

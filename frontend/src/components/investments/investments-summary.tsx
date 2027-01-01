@@ -1,11 +1,12 @@
-import { Wallet } from "lucide-react"
+import { Coins, HandCoins, Landmark, TrendingDown, TrendingUp, type LucideIcon } from "lucide-react"
 import type { ReactNode } from "react"
 
 import { InvestmentStatus } from "@/components/investments/investment-status"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
-import { formatCurrency } from "@/lib/format"
-import { currentValue } from "@/lib/investments"
+import { formatCurrency, formatSigned } from "@/lib/format"
+import { summarize } from "@/lib/investments"
+import { cn } from "@/lib/utils"
 import type { InvestmentRead } from "@/types/investment"
 
 type InvestmentsSummaryProps = {
@@ -15,45 +16,92 @@ type InvestmentsSummaryProps = {
   actionsFor: (investment: InvestmentRead) => ReactNode
 }
 
-const sum = (items: InvestmentRead[]) => items.reduce((total, item) => total + currentValue(item), 0)
+type KpiProps = { icon: LucideIcon; iconClass: string; title: string; value: string; valueClass?: string; children: ReactNode }
 
-/** O total e o que o compõe. O caixa só aparece aqui, não na lista de ativos. */
+function Kpi({ icon: Icon, iconClass, title, value, valueClass, children }: KpiProps) {
+  return (
+    <Card>
+      <CardContent className="gap-1.5">
+        <p className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+          <span className={cn("flex size-7 shrink-0 items-center justify-center rounded-full", iconClass)}>
+            <Icon className="size-4" aria-hidden />
+          </span>
+          {title}
+        </p>
+        <p className={cn("text-2xl font-bold tabular-nums", valueClass)}>{value}</p>
+        <div className="space-y-0.5 text-sm text-muted-foreground">{children}</div>
+      </CardContent>
+    </Card>
+  )
+}
+
+const percentFormatter = new Intl.NumberFormat("pt-BR", {
+  style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1, signDisplay: "exceptZero",
+})
+
+/** Quanto vale, quanto custou e quanto rendeu. O caixa fica em uma faixa à parte, porque não é um ativo. */
 export function InvestmentsSummary({ assets, cashItems, onInvest, actionsFor }: InvestmentsSummaryProps) {
-  const applied = sum(assets)
-  const cash = sum(cashItems)
+  const { applied, cash, total, cost, profit, profitRate, outdated } = summarize(assets, cashItems)
+  const tone = profit > 0 ? "text-income" : profit < 0 ? "text-expense" : undefined
+  const rate = profitRate === null ? null : percentFormatter.format(profitRate)
 
   return (
-    <div className="grid gap-4 md:grid-cols-2">
-      <Card>
-        <CardContent className="gap-1">
-          <p className="text-sm font-medium text-muted-foreground">Total em Investimentos</p>
-          <p className="mt-2 text-2xl font-bold text-primary">{formatCurrency(applied + cash)}</p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {cash > 0
-              ? <>Sendo <strong>{formatCurrency(applied)}</strong> aplicados + <strong>{formatCurrency(cash)}</strong> em caixa</>
-              : "Tudo aplicado, nada parado em caixa"}
-          </p>
-        </CardContent>
-      </Card>
+    <div className="space-y-4">
+      <div className="grid gap-4 md:grid-cols-3">
+        <Kpi
+          icon={Landmark} iconClass="bg-primary/10 text-primary" title="Patrimônio atual"
+          value={formatCurrency(total)} valueClass="text-primary"
+        >
+          {profit !== 0 && <p className={cn("font-medium", tone)}>{formatSigned(profit)}{rate && ` · ${rate}`}</p>}
+          <p>{cash > 0 ? `${formatCurrency(applied)} aplicados + ${formatCurrency(cash)} em caixa` : "Tudo aplicado, nada em caixa"}</p>
+        </Kpi>
+
+        <Kpi
+          icon={Coins} iconClass="bg-muted-foreground/10 text-muted-foreground" title="Total investido (aportes)"
+          value={formatCurrency(cost)}
+        >
+          <p>O que saiu do seu bolso{cash > 0 && ", incluindo o caixa"}</p>
+        </Kpi>
+
+        <Kpi
+          icon={profit < 0 ? TrendingDown : TrendingUp} title="Rentabilidade acumulada"
+          iconClass={profit > 0 ? "bg-income/10 text-income" : profit < 0 ? "bg-expense/10 text-expense" : "bg-muted-foreground/10 text-muted-foreground"}
+          value={formatSigned(profit)} valueClass={tone}
+        >
+          {profit !== 0 && rate && <p className={cn("font-medium", tone)}>{rate} sobre os aportes</p>}
+          {outdated === 0 ? <p>Só rendimento: aporte novo não entra aqui</p> : (
+            <p>
+              {outdated === assets.length
+                ? "Use “Atualizar” em cada ativo para ver quanto rendeu"
+                : `Falta atualizar o valor de ${outdated} de ${assets.length} ativos`}
+            </p>
+          )}
+        </Kpi>
+      </div>
 
       {cashItems.length > 0 && (
-        <Card className="border-primary/20 bg-primary/5">
-          <CardContent className="space-y-4">
-            <div className="flex items-center justify-between gap-3">
-              <p className="flex items-center gap-2 font-medium">
-                <Wallet className="size-4 shrink-0 text-primary" aria-hidden />
-                <span>Você tem <strong className="text-primary">{formatCurrency(cash)}</strong> livres para investir</span>
-              </p>
-              <Button size="sm" onClick={onInvest}>Investir</Button>
-            </div>
-            {cashItems.map((item) => (
-              <div key={item.id} className="flex flex-wrap items-center justify-between gap-3">
-                <InvestmentStatus investment={item} />
-                {actionsFor(item)}
+        <section aria-label="Caixa disponível para aporte" className="space-y-3 rounded-xl border border-dashed border-insight/50 bg-insight/10 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-insight/15 text-sky-700 dark:text-sky-400">
+                <HandCoins className="size-5" aria-hidden />
+              </span>
+              <div>
+                <p className="text-sm text-muted-foreground">Caixa disponível para aporte</p>
+                <p className="font-medium">
+                  Você tem <strong className="text-sky-700 dark:text-sky-400">{formatCurrency(cash)}</strong> livres para investir
+                </p>
               </div>
-            ))}
-          </CardContent>
-        </Card>
+            </div>
+            <Button size="sm" className="bg-sky-700 text-white hover:bg-sky-800" onClick={onInvest}>Investir</Button>
+          </div>
+          {cashItems.map((item) => (
+            <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 border-t border-insight/20 pt-3">
+              <InvestmentStatus investment={item} />
+              {actionsFor(item)}
+            </div>
+          ))}
+        </section>
       )}
     </div>
   )

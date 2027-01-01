@@ -261,7 +261,7 @@ export function InvestmentsPage() {
                     <p className="font-semibold text-primary">{formatCurrency(value.toString())}</p>
                     {profit !== 0 && (
                       <p className={`text-xs ${profit > 0 ? 'text-income' : 'text-expense'}`}>
-                        {profit > 0 ? '+' : ''}{formatCurrency(profit.toString())} ({profitPercentage.toFixed(1)}%)
+                        {profit > 0 ? '+' : ''}{formatCurrency(profit.toString())} ({profitPercentage.toFixed(1).replace(".", ",")}%)
                       </p>
                     )}
                   </div>
