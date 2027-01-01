@@ -2,8 +2,8 @@ import { useState } from "react"
 import { Link } from "react-router-dom"
 
 import { BudgetAlerts } from "@/components/budgets/budget-alerts"
-import { CashDialog } from "@/components/home/cash-dialog"
 import { FutureCard, HistoryChart } from "@/components/home/months-charts"
+import { TodayCards } from "@/components/home/today-cards"
 import { MonthSelector } from "@/components/layout/month-selector"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -13,20 +13,10 @@ import { useDashboardSummary, useFinancialProjection } from "@/hooks/use-dashboa
 import { useOrganizeOverview } from "@/hooks/use-organize"
 import { formatCurrency } from "@/lib/format"
 import { cn } from "@/lib/utils"
-import type { BalanceSheet } from "@/types/balance"
-import type { CategoryExpense, DashboardSummary, ProjectionResponse } from "@/types/dashboard"
+import type { CategoryExpense, DashboardSummary } from "@/types/dashboard"
 import type { OrganizeOverview } from "@/types/organize"
 
 const MAX_CATEGORIES = 6
-
-const VERDICTS: Record<BalanceSheet["verdict"]["level"], string> = {
-  unknown: "Ainda não dá para dizer",
-  negative: "Não, você deve mais do que tem",
-  starting: "Ainda não",
-  building: "Ainda não, mas está construindo",
-  comfortable: "Quase lá",
-  rich: "Sim",
-}
 
 export function DashboardPage() {
   const today = new Date()
@@ -54,7 +44,7 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      <TodayCard projection={projection.data} balance={balance.data} />
+      <TodayCards balance={balance.data} />
       <PendingCard organize={organize.data} />
 
       <div className="flex items-center justify-between gap-4 pt-2">
@@ -75,39 +65,6 @@ export function DashboardPage() {
         <FutureCard projection={projection.data} />
       </div>
     </div>
-  )
-}
-
-function TodayCard({ projection, balance }: { projection: ProjectionResponse; balance: BalanceSheet }) {
-  const [isCorrecting, setIsCorrecting] = useState(false)
-  const cash = Number(projection.current_balance)
-
-  return (
-    <Card>
-      <CardContent className="grid gap-6 sm:grid-cols-3">
-        <div>
-          <p className="text-sm text-muted-foreground">Nas contas hoje</p>
-          <p className={cn("text-3xl font-bold tracking-tight", cash < 0 && "text-expense")}>{formatCurrency(cash)}</p>
-          <button
-            type="button" className="text-sm font-medium text-primary hover:underline"
-            onClick={() => setIsCorrecting(true)}
-          >
-            Não bate com o banco? Corrigir
-          </button>
-        </div>
-        <div>
-          <p className="text-sm text-muted-foreground">Patrimônio</p>
-          <p className="text-3xl font-bold tracking-tight">{formatCurrency(balance.net_worth)}</p>
-          <p className="text-sm text-muted-foreground">Tudo que você tem, menos o que deve</p>
-        </div>
-        <div>
-          <p className="text-sm text-muted-foreground">Estou rico?</p>
-          <p className="text-xl font-bold leading-9">{VERDICTS[balance.verdict.level]}</p>
-          <Link to="/wealth" className="text-sm font-medium text-primary hover:underline">Ver por quê</Link>
-        </div>
-        {isCorrecting && <CashDialog onClose={() => setIsCorrecting(false)} />}
-      </CardContent>
-    </Card>
   )
 }
 
