@@ -11,8 +11,15 @@ from sqlalchemy.orm import Session
 from app.api.v1.endpoints.dashboard import Today
 from app.crud import transaction as crud_transaction
 from app.db.session import get_db
-from app.models.transaction import TransactionType
 from app.schemas.transaction import (
+    BulkRepeat,
+    BulkResult,
+    BulkUpdate,
+    ExportRequest,
+    TransactionFilters,
+    TransactionIds,
+    TransactionListItem,
+    TransactionListQuery,
     TransactionCreate,
     TransactionRead,
     TransactionUpdate,
@@ -21,8 +28,9 @@ from app.schemas.transaction import (
     TransactionBulkCreate,
     TransactionListResult,
 )
-from app.services import debt
+from app.services import bulk, export
 from app.services.categorizer import category_predictor
+from app.services.installments import summarize_installments
 
 router = APIRouter(prefix="/transactions", tags=["transactions"])
 
@@ -74,59 +82,85 @@ def predict_category(
 
 
 # ---------------------------------------------------------------------------
-# GET /transactions — listar (CORRIGIDO AQUI)
+# GET /transactions — listar
 # ---------------------------------------------------------------------------
-@router.get(
-    "",
-    response_model=TransactionListResult, # Mudou para TransactionListResult
-    summary="Listar transações (paginado, com filtros)",
-)
+@router.get("", response_model=TransactionListResult, summary="Listar transações (paginado, com filtros)")
 def list_transactions(
     db: Annotated[Session, Depends(get_db)],
     response: Response,
-    skip: Annotated[int, Query(ge=0, description="Itens a pular")] = 0,
-    limit: Annotated[int, Query(ge=1, le=200, description="Tamanho da página (1..200)")] = 50,
-    type: Annotated[TransactionType | None, Query(description="Filtrar por tipo: 'income' ou 'expense'")] = None,
-    category: Annotated[str | None, Query(max_length=100, description="Filtrar por categoria")] = None,
-    date_from: Annotated[date | None, Query(description="Data mínima (ISO, inclusive)")] = None,
-    date_to: Annotated[date | None, Query(description="Data máxima (ISO, inclusive)")] = None,
-) -> TransactionListResult:
-    
-    # Agora recebe os 4 valores do CRUD
-    items, total, total_income, total_expense = crud_transaction.get_multi(
-        db,
-        skip=skip,
-        limit=limit,
-        type=type,
-        category=category,
-        date_from=date_from,
-        date_to=date_to,
-    )
-    response.headers["X-Total-Count"] = str(total)
-    
-    return TransactionListResult(
-        items=items,
-        total=total,
-        total_income=total_income,
-        total_expense=total_expense
-    )
-    
-@router.delete(
-    "/clear-all",
-    status_code=status.HTTP_204_NO_CONTENT,
-    summary="Apagar TODAS as transações",
-)
-def clear_all_transactions(
-    db: Annotated[Session, Depends(get_db)],
+    query: Annotated[TransactionListQuery, Query()],
     today: Today,
-) -> None:
-    """
-    Remove permanentemente todas as transações da conta.
-    Use com cuidado! Esta ação não pode ser desfeita.
-    """
-    debt.settle_all(db, today)
-    crud_transaction.clear_all(db)
-    
+) -> TransactionListResult:
+    rows = crud_transaction.get_multi(db, query, today, skip=query.skip, limit=query.limit, sort=query.sort)
+    total, income, expense, day_totals = crud_transaction.get_totals(db, query, today, {t.date for t in rows})
+    series = crud_transaction.get_installments(db, rows)
+    items = []
+    for row in rows:
+        item = TransactionListItem.model_validate(row)
+        item.installment = summarize_installments(row, series[row.id], today)
+        items.append(item)
+    response.headers["X-Total-Count"] = str(total)
+    return TransactionListResult(
+        items=items, total=total, total_income=income, total_expense=expense, day_totals=day_totals,
+    )
+
+
+@router.get("/ids", response_model=list[int], summary="Ids de todas as transações que passam nos filtros")
+def list_transaction_ids(
+    db: Annotated[Session, Depends(get_db)], filters: Annotated[TransactionFilters, Query()], today: Today,
+):
+    return crud_transaction.get_ids(db, filters, today)
+
+
+@router.get("/accounts", response_model=list[str], summary="Contas já usadas nas transações")
+def list_accounts(db: Annotated[Session, Depends(get_db)]):
+    return crud_transaction.get_accounts(db)
+
+
+# ---------------------------------------------------------------------------
+# Ações em massa. Todas podem ser desfeitas.
+# ---------------------------------------------------------------------------
+@router.post("/actions/delete", response_model=BulkResult, summary="Excluir várias transações")
+def bulk_delete(payload: TransactionIds, db: Annotated[Session, Depends(get_db)]):
+    return bulk.delete(db, payload.ids)
+
+
+@router.post("/actions/update", response_model=BulkResult, summary="Mudar a categoria ou a conta de várias")
+def bulk_update(payload: BulkUpdate, db: Annotated[Session, Depends(get_db)]):
+    return bulk.update(db, payload.ids, payload.model_dump(exclude_unset=True, exclude={"ids"}))
+
+
+@router.post("/actions/pay", response_model=BulkResult, summary="Marcar como pagas hoje as que são futuras")
+def bulk_pay(payload: TransactionIds, db: Annotated[Session, Depends(get_db)], today: Today):
+    return bulk.pay(db, payload.ids, today)
+
+
+@router.post("/actions/repeat", response_model=BulkResult, summary="Repetir nos próximos meses")
+def bulk_repeat(payload: BulkRepeat, db: Annotated[Session, Depends(get_db)], today: Today):
+    return bulk.repeat(db, payload.ids, payload.months, today)
+
+
+@router.post("/undo/{undo_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Desfazer uma ação em massa")
+def undo(undo_id: int, db: Annotated[Session, Depends(get_db)]) -> None:
+    if not bulk.undo(db, undo_id):
+        raise HTTPException(status_code=404, detail="Esta ação não pode mais ser desfeita.")
+
+
+@router.post("/export", summary="Baixar transações em CSV ou OFX")
+def export_transactions(payload: ExportRequest, db: Annotated[Session, Depends(get_db)], today: Today) -> Response:
+    rows = bulk.load(db, payload.ids)
+    if payload.format == "csv":
+        content, media_type = export.to_csv(rows, today), "text/csv; charset=utf-8"
+    else:
+        content, media_type = export.to_ofx(rows, today), "application/x-ofx"
+    return Response(content.encode(), media_type=media_type)
+
+
+@router.delete("/clear-all", response_model=BulkResult, summary="Apagar TODAS as transações, de todos os meses")
+def clear_all_transactions(db: Annotated[Session, Depends(get_db)], today: Today):
+    return bulk.clear_all(db, today)
+
+
 # ---------------------------------------------------------------------------
 # GET /transactions/calendar — buscar todas as transações de um mês
 # ---------------------------------------------------------------------------
@@ -151,15 +185,8 @@ def list_calendar_transactions(
     first_day = date(year, month, 1)
     last_day = date(year, month, calendar.monthrange(year, month)[1])
     
-    # Chama o get_multi sem skip/limit (ou um limite bem alto) para pegar tudo
-    items, _, _, _ = crud_transaction.get_multi(
-        db, 
-        skip=0, 
-        limit=500, # Limite de segurança
-        date_from=first_day, 
-        date_to=last_day
-    )
-    return items
+    filters = TransactionFilters(date_from=first_day, date_to=last_day)
+    return crud_transaction.get_multi(db, filters, last_day, limit=500)  # Limite de segurança
 
 
 # ---------------------------------------------------------------------------

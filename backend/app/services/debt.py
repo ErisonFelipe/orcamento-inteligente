@@ -60,7 +60,7 @@ def outstanding(item: BalanceItem, schedule: Schedule) -> Decimal:
     return max(ZERO, item.value - schedule.paid)
 
 
-def _due_date(first: date, months: int, day: int) -> date:
+def due_date(first: date, months: int, day: int) -> date:
     index = first.year * 12 + first.month - 1 + months
     year, month = index // 12, index % 12 + 1
     return date(year, month, min(day, calendar.monthrange(year, month)[1]))
@@ -111,7 +111,7 @@ def save(db: Session, item: BalanceItem, payload: BalanceItemWrite, today: date)
         db.add(Transaction(
             description=f"{payload.name} ({schedule.paid_count + i + 1}/{total})",
             amount=amount, type=TransactionType.EXPENSE, category_id=category_id,
-            date=_due_date(payload.next_due, i, day), balance_item_id=item.id,
+            date=due_date(payload.next_due, i, day), balance_item_id=item.id,
         ))
     db.commit()
 

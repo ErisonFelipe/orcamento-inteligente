@@ -191,7 +191,7 @@ def test_excluir_divida_mantem_o_que_foi_pago(client, at):
 def test_apagar_transacoes_nao_aumenta_a_divida(client, at):
     create_debt(client)
     at("2027-01-05")
-    assert client.delete("/api/v1/transactions/clear-all").status_code == 204
+    assert client.delete("/api/v1/transactions/clear-all").json()["count"] == 3
     result = get(client)
     assert lines(result, "liabilities") == {"Empréstimo": 150}
     assert result["liabilities"][0]["next_due"] is None
