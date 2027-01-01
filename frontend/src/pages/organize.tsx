@@ -97,7 +97,7 @@ function Groups({ groups }: { groups: UncategorizedGroup[] }) {
       <Card>
         <CardContent>
           <h2 className="font-semibold">Tudo tem categoria</h2>
-          <p className="text-sm text-muted-foreground">Não há nada para organizar.</p>
+          <p className="text-sm text-muted-foreground">Não há nada para revisar.</p>
         </CardContent>
       </Card>
     )

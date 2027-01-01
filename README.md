@@ -78,7 +78,7 @@ O **Orçamento Inteligente** vai além de um simples caderno de gastos. Ele foi 
   - As parcelas de cada dívida entram sozinhas nas transações, na data de vencimento. Quando a data chega, a parcela conta como paga e a dívida diminui.
   - Ao importar um extrato, a parcela que já está lançada vem desmarcada, para não contar duas vezes.
   - Veredito: rico é quem tem patrimônio líquido de 25 anos das despesas médias atuais.
-- **Organizar:**
+- **Revisar lançamentos:**
   - Categoriza de uma vez todas as transações com a mesma pessoa ou loja. Os próximos extratos aprendem a escolha.
   - Transações que citam o nome do dono das contas viram transferência: mexem no saldo, mas não são receita nem despesa.
   - Mostra só o nome de quem recebeu ou pagou. A descrição completa do banco continua gravada.

@@ -15,6 +15,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { useBalance } from "@/hooks/use-balance"
 import { useDashboardSummary, useFinancialProjection } from "@/hooks/use-dashboard"
 import { useOrganizeOverview } from "@/hooks/use-organize"
+import { countUncategorized } from "@/lib/organize"
 import type { OrganizeOverview } from "@/types/organize"
 
 export function DashboardPage() {
@@ -45,7 +46,7 @@ export function DashboardPage() {
       <TodayCards balance={balance.data} />
       <PendingCard organize={organize.data} />
 
-      <div className="flex items-center justify-between gap-4 pt-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pt-2">
         <h2 className="text-lg font-semibold">O mês</h2>
         <MonthSelector month={month} year={year} onChange={(m, y) => { setMonth(m); setYear(y) }} />
       </div>
@@ -83,7 +84,7 @@ export function DashboardPage() {
 
 /** O que ainda distorce os números desta tela. */
 function PendingCard({ organize }: { organize: OrganizeOverview }) {
-  const count = organize.groups.reduce((total, group) => total + group.count, 0)
+  const count = countUncategorized(organize)
   const needsName = organize.own_names.length === 0 && organize.groups.some((group) => group.detail?.includes("Pix"))
   if (count === 0 && !needsName) return null
 
@@ -91,7 +92,7 @@ function PendingCard({ organize }: { organize: OrganizeOverview }) {
     <Card className="border-primary/30 bg-primary/5">
       <CardContent className="flex flex-row flex-wrap items-center justify-between gap-4">
         <div className="min-w-0 flex-1 basis-64">
-          <h2 className="font-semibold">Falta organizar</h2>
+          <h2 className="font-semibold">Falta revisar</h2>
           <ul className="text-sm text-muted-foreground">
             {needsName && <li>Diga seu nome nos extratos, para Pix entre suas contas não contar como gasto.</li>}
             {count > 0 && (
@@ -103,7 +104,7 @@ function PendingCard({ organize }: { organize: OrganizeOverview }) {
           to="/organize"
           className="inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90"
         >
-          Organizar
+          Revisar
         </Link>
       </CardContent>
     </Card>
