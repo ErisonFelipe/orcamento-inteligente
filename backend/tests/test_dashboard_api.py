@@ -113,3 +113,52 @@ def test_recorrentes_somam_as_compras_do_mes(client, add):
             add("Mercado", "200", "expense", f"2026-{month}-{day:02d}")
     recurring = get(client, "recurring-expenses")
     assert Decimal(recurring["total_monthly"]) == 800
+
+
+def month(client, **params):
+    summary = get(client, "summary", **params)
+    return {
+        part: summary[part] and (Decimal(summary[part]["income"]), Decimal(summary[part]["expense"]))
+        for part in ("done", "left", "previous")
+    }
+
+
+def test_o_que_esta_agendado_nao_conta_como_acontecido(client, add):
+    add("Salário", "4962", "income", "2026-12-20")
+    add("Parcela (1/2)", "2382.77", "expense", "2026-12-15")
+    assert month(client) == {"done": (0, 0), "left": (4962, Decimal("2382.77")), "previous": None}
+
+
+def test_o_que_falta_no_mes_inclui_os_habitos(client, add):
+    for m in (9, 10, 11):
+        add("Salário", "5000", "income", f"2026-{m:02d}-20")
+        add("Aluguel", "1500", "expense", f"2026-{m:02d}-05")
+    add("Aluguel", "1800", "expense", "2026-12-05")
+    add("Seguro (1/2)", "100", "expense", "2026-12-28")
+    # O salário ainda não foi lançado em dezembro, mas costuma cair no dia 20.
+    assert month(client) == {"done": (0, 1800), "left": (5000, 100), "previous": (0, 1500)}
+    balance = client.get("/api/v1/balance").json()
+    assert Decimal(balance["month_income_left"]) == 5000
+
+
+def test_sem_mes_completo_nao_estima_o_resto_do_mes(client, add):
+    add("Mercado", "300", "expense", "2026-12-02")
+    add("Mercado", "300", "expense", "2026-12-09")
+    assert month(client)["left"] == (0, 0)
+
+
+def test_compara_com_o_mesmo_periodo_do_mes_anterior(client, add):
+    add("Mercado", "100", "expense", "2026-10-03")
+    add("Mercado", "200", "expense", "2026-11-10")
+    add("Mercado", "900", "expense", "2026-11-11")
+    add("Mercado", "300", "expense", "2026-12-10")
+    assert month(client)["previous"] == (0, 200)
+    # Mês encerrado: inteiro contra inteiro, sem nada pela frente.
+    assert month(client, month=11, year=2026) == {"done": (0, 1100), "left": (0, 0), "previous": (0, 100)}
+    # Setembro não tem registros para comparar.
+    assert month(client, month=10, year=2026)["previous"] is None
+
+
+def test_mes_futuro_so_tem_o_que_esta_lancado(client, add):
+    add("Parcela (2/2)", "50", "expense", "2027-01-15")
+    assert month(client, month=1, year=2027) == {"done": (0, 0), "left": (0, 50), "previous": None}

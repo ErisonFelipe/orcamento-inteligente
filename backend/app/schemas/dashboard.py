@@ -29,11 +29,22 @@ class ForecastInfo(BaseModel):
     alert_message: str | None
 
 
+class MonthTotals(BaseModel):
+    income: Decimal
+    expense: Decimal
+
+
 class DashboardSummary(BaseModel):
     expenses_by_category: list[CategoryExpense]
     monthly_summary: list[MonthlySummary]
     month_income: Decimal
     month_expense: Decimal
+    # O mês dividido em dois: até hoje e o que ainda deve acontecer.
+    done: MonthTotals
+    left: MonthTotals
+    # O mesmo período do mês anterior (o mês inteiro, se este já terminou).
+    # None se não há registros desde o começo dele.
+    previous: MonthTotals | None
     forecast: ForecastInfo | None
     total_invested: Decimal
 

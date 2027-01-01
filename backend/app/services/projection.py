@@ -24,7 +24,7 @@ import re
 from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 from app.models.transaction import TransactionType
@@ -106,6 +106,33 @@ def _month_index(day: date) -> int:
 
 def _total(entries: Iterable[Entry], type_: TransactionType) -> Decimal:
     return sum((e.amount for e in entries if e.type == type_), ZERO)
+
+
+@dataclass(frozen=True)
+class Totals:
+    income: Decimal
+    expense: Decimal
+
+
+def totals(entries: Iterable[Entry], start: date, end: date) -> Totals:
+    """Receitas e despesas de `start` a `end`, com os dois dias incluídos."""
+    period = [e for e in entries if start <= e.date <= end]
+    return Totals(income=_total(period, INCOME), expense=_total(period, EXPENSE))
+
+
+def rest_of_month(entries: list[Entry], projection: Projection, today: date) -> Totals:
+    """
+    O que ainda deve entrar e sair depois de hoje, até o fim do mês.
+
+    Sem nenhum mês completo no histórico, vale só o que já está lançado: uma
+    estimativa a partir de poucos dias seria chute.
+    """
+    last_day = today.replace(day=calendar.monthrange(today.year, today.month)[1])
+    if projection.history_months == 0:
+        return totals(entries, today + timedelta(days=1), last_day)
+    done = totals(entries, today.replace(day=1), today)
+    month = projection.current_month
+    return Totals(income=month.income - done.income, expense=month.expense - done.expense)
 
 
 def _build_habits(

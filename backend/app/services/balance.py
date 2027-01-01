@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from app.models import AccountOpening, BalanceItem, Investment, InvestmentTransfer, Transaction, TransactionType
 from app.schemas.balance import BalanceLine, BalanceSheet, Breakeven, Verdict
 from app.services import debt
-from app.services.projection import INCOME, ZERO, Entry, project
+from app.services.projection import ZERO, Entry, project, rest_of_month
 
 # Patrimônio de 25 anos de despesas é a referência usual de independência
 # financeira: equivale a retirar 4% dele por ano.
@@ -142,10 +142,7 @@ def get_balance(db: Session, entries: list[Entry], today: date) -> BalanceSheet:
         assets=assets, liabilities=liabilities,
         total_assets=total_assets, total_liabilities=total_liabilities, net_worth=net_worth,
         cash=cash, cash_is_set=db.scalar(select(AccountOpening.account_id).limit(1)) is not None,
-        month_income_left=sum((
-            e.amount for e in entries
-            if e.type == INCOME and e.date > today and (e.date.year, e.date.month) == (today.year, today.month)
-        ), ZERO),
+        month_income_left=rest_of_month(entries, projection, today).income,
         monthly_income=projection.average_income, monthly_expense=projection.average_expense,
         monthly_result=projection.average_income - projection.average_expense,
         positive_flow=sum((i.monthly_flow for i in items if i.monthly_flow > 0), ZERO),
