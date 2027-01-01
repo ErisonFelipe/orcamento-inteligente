@@ -1,5 +1,7 @@
 """O que entra ou sai das transações muda o saldo e o patrimônio na mesma hora."""
 
+from decimal import Decimal
+
 API = "/api/v1"
 
 
@@ -75,3 +77,25 @@ def test_debt_installments_are_not_a_series(client):
     rows = client.get(f"{API}/transactions").json()["items"]
     assert len(rows) == 3
     assert len(client.get(f"{API}/transactions/{rows[0]['id']}/series").json()) == 1
+
+
+def test_filtro_por_categoria_bate_com_o_inicio(client, add):
+    """O início abre esta lista pelo nome da categoria: a soma precisa ser a mesma."""
+    add("Aluguel", "1500", "expense", "2026-12-05", "Casa")
+    add("Buffet", "900", "expense", "2026-12-06", "Casamento")
+    add("Pix", "70", "expense", "2026-12-07")
+    add("Entre contas", "500", "expense", "2026-12-08")
+    client.post(f"{API}/organize/own-names", json={"name": "Entre contas"})
+
+    def search(text):
+        params = {"category": text, "type": "expense", "date_from": "2026-12-01", "date_to": "2026-12-31"}
+        body = client.get("/api/v1/transactions", params=params).json()
+        return {item["description"] for item in body["items"]}, Decimal(body["total_expense"])
+
+    for item in client.get("/api/v1/dashboard/summary").json()["expenses_by_category"]:
+        assert search(item["name"])[1] == Decimal(item["total"])
+    assert search("Casa") == ({"Aluguel"}, 1500)
+    assert search("Sem categoria") == ({"Pix"}, 70)
+    # Parte do nome continua valendo para quem digita.
+    assert search("cas") == ({"Aluguel", "Buffet"}, 2400)
+    assert search("nada") == (set(), 0)

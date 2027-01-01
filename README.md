@@ -86,7 +86,7 @@ O **Orçamento Inteligente** vai além de um simples caderno de gastos. Ele foi 
   - Quanto há nas contas hoje (com correção do saldo), patrimônio (com a conta que leva a ele) e veredito.
   - Com mais dívidas do que bens, estima em quantos meses o patrimônio chega a zero no ritmo atual.
   - O que já entrou e saiu no mês, o que ainda deve acontecer e a sobra prevista, com comparação com o mês anterior.
-  - Gastos por categoria e mês a mês.
+  - Gastos por categoria, com a cor e o ícone de cada uma, e mês a mês. Clicar em uma categoria abre as transações dela.
   - Previsão de 12 meses, só com pelo menos 2 meses completos de histórico.
   - Sugestão automática de categoria (IA) ao digitar a descrição.
 

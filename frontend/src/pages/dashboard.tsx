@@ -2,6 +2,7 @@ import { useState } from "react"
 import { Link } from "react-router-dom"
 
 import { BudgetAlerts } from "@/components/budgets/budget-alerts"
+import { CategoriesCard } from "@/components/home/categories-card"
 import { MonthCard } from "@/components/home/month-card"
 import { FutureCard, HistoryChart } from "@/components/home/months-charts"
 import { TodayCards } from "@/components/home/today-cards"
@@ -12,12 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { useBalance } from "@/hooks/use-balance"
 import { useDashboardSummary, useFinancialProjection } from "@/hooks/use-dashboard"
 import { useOrganizeOverview } from "@/hooks/use-organize"
-import { formatCurrency } from "@/lib/format"
-import { cn } from "@/lib/utils"
-import type { CategoryExpense } from "@/types/dashboard"
 import type { OrganizeOverview } from "@/types/organize"
-
-const MAX_CATEGORIES = 6
 
 export function DashboardPage() {
   const today = new Date()
@@ -55,7 +51,10 @@ export function DashboardPage() {
       {summary.data ? (
         <div className="grid items-start gap-4 lg:grid-cols-2">
           <MonthCard data={summary.data} month={month} year={year} />
-          <CategoriesCard items={summary.data.expenses_by_category} spent={Number(summary.data.done.expense)} />
+          <CategoriesCard
+            key={`${year}-${month}`} items={summary.data.expenses_by_category}
+            spent={Number(summary.data.done.expense)} month={month} year={year}
+          />
         </div>
       ) : <Skeleton className="h-64 w-full rounded-xl" />}
 
@@ -92,47 +91,6 @@ function PendingCard({ organize }: { organize: OrganizeOverview }) {
         >
           Organizar
         </Link>
-      </CardContent>
-    </Card>
-  )
-}
-
-function CategoriesCard({ items, spent }: { items: CategoryExpense[]; spent: number }) {
-  const total = items.reduce((sum, item) => sum + Number(item.total), 0)
-  const shown = items.slice(0, MAX_CATEGORIES).map((item) => ({ name: item.name, total: Number(item.total) }))
-  const rest = items.slice(MAX_CATEGORIES).reduce((sum, item) => sum + Number(item.total), 0)
-  if (rest > 0) shown.push({ name: "Outras", total: rest })
-  const largest = Math.max(...shown.map((item) => item.total), 1)
-
-  return (
-    <Card>
-      <CardContent>
-        <h3 className="mb-3 font-semibold">Para onde foi o dinheiro</h3>
-        {total - spent >= 0.01 && (
-          <p className="text-sm text-muted-foreground">Inclui o que já está lançado para os próximos dias.</p>
-        )}
-        {shown.length === 0 && <p className="text-sm text-muted-foreground">Nenhuma despesa neste mês.</p>}
-        <ul className="space-y-3">
-          {shown.map((item) => (
-            <li key={item.name}>
-              <div className="mb-1 flex justify-between gap-4 text-sm">
-                <span className="min-w-0 truncate">{item.name}</span>
-                <span className="shrink-0">
-                  <span className="font-medium">{formatCurrency(item.total)}</span>
-                  <span className="ml-2 inline-block w-9 text-right text-muted-foreground">
-                    {Math.round((item.total / total) * 100)}%
-                  </span>
-                </span>
-              </div>
-              <div className="h-2 overflow-hidden rounded-full bg-muted">
-                <div
-                  className={cn("h-full rounded-full", item.name === "Sem categoria" ? "bg-muted-foreground/50" : "bg-primary")}
-                  style={{ width: `${(item.total / largest) * 100}%` }}
-                />
-              </div>
-            </li>
-          ))}
-        </ul>
       </CardContent>
     </Card>
   )
