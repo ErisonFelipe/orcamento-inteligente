@@ -89,3 +89,35 @@ def test_recusa_transferencia_negativa(client):
         "name": "X", "type": "Y", "amount": "10", "date": "2026-12-01", "from_account": "-1",
     })
     assert response.status_code == 422
+
+
+def test_aporte_aguardando_debito_so_mexe_no_saldo_com_a_baixa(client):
+    created = invest(client, "2000", from_account="0", pending_debit="2000")
+    assert Decimal(created["pending_debit"]) == 2000
+    assert summary(client) == (5000, 7000)
+
+    # Editar outro campo não dá baixa sozinho.
+    edited = client.patch(f"{URL}/{created['id']}", json={"name": "Tesouro Selic"}).json()
+    assert (Decimal(edited["from_account"]), Decimal(edited["pending_debit"])) == (0, 2000)
+
+    settled = client.patch(f"{URL}/{created['id']}", json={"from_account": "2000", "pending_debit": "0"}).json()
+    assert (Decimal(settled["from_account"]), Decimal(settled["pending_debit"])) == (2000, 0)
+    assert summary(client) == (3000, 5000)
+
+    # Desfazer devolve o saldo e a espera.
+    client.patch(f"{URL}/{created['id']}", json={"from_account": "0", "pending_debit": "2000"})
+    assert summary(client) == (5000, 7000)
+
+
+def test_aporte_comum_nao_fica_aguardando(client):
+    assert Decimal(invest(client, "100")["pending_debit"]) == 0
+    assert Decimal(invest(client, "100", from_account="0")["pending_debit"]) == 0
+    partial = invest(client, "100", pending_debit="30")
+    assert (Decimal(partial["from_account"]), Decimal(partial["pending_debit"])) == (70, 30)
+
+
+def test_recusa_debito_pendente_negativo(client):
+    response = client.post(URL, json={
+        "name": "X", "type": "Y", "amount": "10", "date": "2026-12-01", "pending_debit": "-1",
+    })
+    assert response.status_code == 422

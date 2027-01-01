@@ -45,7 +45,24 @@ class Investment(Owned, Base):
 
     @from_account.setter
     def from_account(self, value: Decimal | None) -> None:
-        self.transfer = None if value is None else InvestmentTransfer(amount=value)
+        if value is None:
+            self.transfer = None
+        elif self.transfer:
+            self.transfer.amount = value
+        else:
+            self.transfer = InvestmentTransfer(amount=value, pending=Decimal(0))
+
+    @property
+    def pending_debit(self) -> Decimal:
+        """Quanto deste investimento ainda vai sair da conta corrente."""
+        return self.transfer.pending if self.transfer else Decimal(0)
+
+    @pending_debit.setter
+    def pending_debit(self, value: Decimal) -> None:
+        if self.transfer:
+            self.transfer.pending = value
+        elif value:
+            self.transfer = InvestmentTransfer(amount=max(self.amount - value, Decimal(0)), pending=value)
 
     def __repr__(self) -> str:
         return f"<Investment id={self.id} name='{self.name}' amount={self.amount}>"
