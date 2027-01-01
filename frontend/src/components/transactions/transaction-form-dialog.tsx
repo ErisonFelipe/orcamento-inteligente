@@ -1,3 +1,4 @@
+import { evaluateMath } from "@/lib/evaluate-math"
 import { useEffect, useState } from "react"
 import { Controller, useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
@@ -41,19 +42,6 @@ function valuesFromTransaction(t: TransactionRead): TransactionFormValues {
     account: t.account ?? "",
     date: t.date,
   }
-}
-
-function evaluateMath(expression: string): string {
-  try {
-    const sanitized = expression.replace(/[^0-9+\-*/().\s]/g, '')
-    if (!sanitized) return expression
-    // eslint-disable-next-line no-new-func
-    const result = new Function(`return ${sanitized}`)()
-    if (typeof result === 'number' && !isNaN(result) && isFinite(result)) {
-      return result.toFixed(2)
-    }
-  } catch (error) {}
-  return expression
 }
 
 export function TransactionFormDialog({ open, onOpenChange, transaction }: TransactionFormDialogProps) {

@@ -1,8 +1,11 @@
+from datetime import date
+
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models.investment import Investment
-from app.schemas.investment import InvestmentCreate, InvestmentRead, InvestmentUpdate, InvestmentBulkCreate
+from app.schemas.investment import InvestmentCreate, InvestmentUpdate
+from app.services import positions
 
 
 def create(db: Session, obj_in: InvestmentCreate) -> Investment:
@@ -32,15 +35,14 @@ def get_multi(db: Session, *, skip: int = 0, limit: int = 50) -> tuple[list[Inve
     items = list(db.scalars(stmt).all())
     return items, total
 
-def update(db: Session, db_obj: Investment, obj_in: InvestmentUpdate) -> Investment:
+def update(db: Session, db_obj: Investment, obj_in: InvestmentUpdate, today: date) -> Investment:
     dados = obj_in.model_dump(exclude_unset=True)
+    novo_valor = dados.get("current_value")
+    if novo_valor is not None and novo_valor != positions.value_of(db_obj):
+        positions.log_valuation(db_obj, novo_valor, today)
     for campo, valor in dados.items():
         setattr(db_obj, campo, valor)
     db.add(db_obj)
     db.commit()
     db.refresh(db_obj)
     return db_obj
-
-def delete(db: Session, db_obj: Investment) -> None:
-    db.delete(db_obj)
-    db.commit()

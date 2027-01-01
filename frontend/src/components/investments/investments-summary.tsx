@@ -5,12 +5,12 @@ import { InvestmentStatus } from "@/components/investments/investment-status"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { formatCurrency, formatSigned } from "@/lib/format"
-import { summarize } from "@/lib/investments"
+import { formatRate, summarize } from "@/lib/investments"
 import { cn } from "@/lib/utils"
 import type { InvestmentRead } from "@/types/investment"
 
 type InvestmentsSummaryProps = {
-  assets: InvestmentRead[]
+  items: InvestmentRead[]
   cashItems: InvestmentRead[]
   onInvest: () => void
   actionsFor: (investment: InvestmentRead) => ReactNode
@@ -35,15 +35,11 @@ function Kpi({ icon: Icon, iconClass, title, value, valueClass, children }: KpiP
   )
 }
 
-const percentFormatter = new Intl.NumberFormat("pt-BR", {
-  style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1, signDisplay: "exceptZero",
-})
-
 /** Quanto vale, quanto custou e quanto rendeu. O caixa fica em uma faixa à parte, porque não é um ativo. */
-export function InvestmentsSummary({ assets, cashItems, onInvest, actionsFor }: InvestmentsSummaryProps) {
-  const { applied, cash, total, cost, profit, profitRate, outdated } = summarize(assets, cashItems)
-  const tone = profit > 0 ? "text-income" : profit < 0 ? "text-expense" : undefined
-  const rate = profitRate === null ? null : percentFormatter.format(profitRate)
+export function InvestmentsSummary({ items, cashItems, onInvest, actionsFor }: InvestmentsSummaryProps) {
+  const { applied, cash, total, cost, openProfit, openRate, realized, profit, profitRate, assetCount, outdated } = summarize(items)
+  const toneOf = (value: number) => (value > 0 ? "text-income" : value < 0 ? "text-expense" : undefined)
+  const tone = toneOf(profit)
 
   return (
     <div className="space-y-4">
@@ -52,7 +48,11 @@ export function InvestmentsSummary({ assets, cashItems, onInvest, actionsFor }: 
           icon={Landmark} iconClass="bg-primary/10 text-primary" title="Patrimônio atual"
           value={formatCurrency(total)} valueClass="text-primary"
         >
-          {profit !== 0 && <p className={cn("font-medium", tone)}>{formatSigned(profit)}{rate && ` · ${rate}`}</p>}
+          {openProfit !== 0 && (
+            <p className={cn("font-medium", toneOf(openProfit))}>
+              {formatSigned(openProfit)}{openRate !== null && ` · ${formatRate(openRate)}`}
+            </p>
+          )}
           <p>{cash > 0 ? `${formatCurrency(applied)} aplicados + ${formatCurrency(cash)} em caixa` : "Tudo aplicado, nada em caixa"}</p>
         </Kpi>
 
@@ -60,7 +60,7 @@ export function InvestmentsSummary({ assets, cashItems, onInvest, actionsFor }: 
           icon={Coins} iconClass="bg-muted-foreground/10 text-muted-foreground" title="Total investido (aportes)"
           value={formatCurrency(cost)}
         >
-          <p>O que saiu do seu bolso{cash > 0 && ", incluindo o caixa"}</p>
+          <p>O custo do que você tem hoje{cash > 0 && ", incluindo o caixa"}</p>
         </Kpi>
 
         <Kpi
@@ -68,12 +68,15 @@ export function InvestmentsSummary({ assets, cashItems, onInvest, actionsFor }: 
           iconClass={profit > 0 ? "bg-income/10 text-income" : profit < 0 ? "bg-expense/10 text-expense" : "bg-muted-foreground/10 text-muted-foreground"}
           value={formatSigned(profit)} valueClass={tone}
         >
-          {profit !== 0 && rate && <p className={cn("font-medium", tone)}>{rate} sobre os aportes</p>}
+          {profit !== 0 && profitRate !== null && (
+            <p className={cn("font-medium", tone)}>{formatRate(profitRate)} sobre os aportes</p>
+          )}
+          {realized !== 0 && <p>Inclui {formatSigned(realized)} de vendas e proventos</p>}
           {outdated === 0 ? <p>Só rendimento: aporte novo não entra aqui</p> : (
             <p>
-              {outdated === assets.length
+              {outdated === assetCount
                 ? "Use “Atualizar” em cada ativo para ver quanto rendeu"
-                : `Falta atualizar o valor de ${outdated} de ${assets.length} ativos`}
+                : `Falta atualizar o valor de ${outdated} de ${assetCount} ativos`}
             </p>
           )}
         </Kpi>

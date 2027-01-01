@@ -28,7 +28,7 @@ import type { ImportItem, ImportResult, Opening, StatementPreview } from "@/type
 import type { LoginPayload, RegisterPayload, Session } from "@/types/session"
 import type { OrganizeOverview } from "@/types/organize"
 import type { BalanceItemWrite, BalanceSheet } from "@/types/balance"
-import type { InvestmentCreate, InvestmentListResult, InvestmentRead, InvestmentUpdate, InvestmentBulkCreate } from "@/types/investment"
+import type { AporteCreate, EventCreate, InvestmentEvent, InvestmentListResult, InvestmentRead, InvestmentUpdate } from "@/types/investment"
 
 const API_BASE_URL = "/api/v1"
 
@@ -383,15 +383,27 @@ export const balanceApi = {
 
 export const investmentsApi = {
   async list(): Promise<InvestmentListResult> {
-    const response = await api.get<InvestmentRead[]>("/investments")
+    const response = await api.get<InvestmentRead[]>("/investments", { params: { limit: 1000 } })
     const totalHeader = response.headers["x-total-count"]
     const total = totalHeader ? Number(totalHeader) : response.data.length
     return { items: response.data, total }
   },
 
-  async create(payload: InvestmentCreate): Promise<InvestmentRead> {
-    const response = await api.post<InvestmentRead>("/investments", payload)
+  async aporte(payload: AporteCreate): Promise<void> {
+    await api.post("/investments/aportes", payload)
+  },
+
+  async listEvents(id: number): Promise<InvestmentEvent[]> {
+    const response = await api.get<InvestmentEvent[]>(`/investments/${id}/events`)
     return response.data
+  },
+
+  async addEvent(id: number, payload: EventCreate): Promise<void> {
+    await api.post(`/investments/${id}/events`, payload)
+  },
+
+  async undoEvent(id: number, eventId: number): Promise<void> {
+    await api.delete(`/investments/${id}/events/${eventId}`)
   },
 
   async update(id: number, payload: InvestmentUpdate): Promise<InvestmentRead> {
@@ -402,15 +414,5 @@ export const investmentsApi = {
   async delete(id: number): Promise<void> {
     await api.delete(`/investments/${id}`)
   },
-
-   async createBulk(payload: InvestmentBulkCreate): Promise<InvestmentRead[]> {
-    const response = await api.post<InvestmentRead[]>("/investments/bulk", payload)
-    return response.data
-  },
-}
-
-if (import.meta.env.DEV) {
-  // @ts-expect-error - helper só de desenvolvimento
-  window.__api = { transactionsApi, categoriesApi, dashboardApi, investmentsApi }
 }
 

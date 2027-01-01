@@ -11,6 +11,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
 from app.db.ownership import Owned
+from app.models.investment_event import InvestmentEvent
 from app.models.investment_transfer import InvestmentTransfer
 
 
@@ -25,6 +26,12 @@ class Investment(Owned, Base):
     amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
     
     current_value: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
+    # Renda fixa: "104% do CDI", "daily" ou "maturity", e o vencimento.
+    rate: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    liquidity: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    maturity: Mapped[date | None] = mapped_column(Date, nullable=True)
+    # Ações e cotas. O preço médio é o aportado dividido pela quantidade.
+    quantity: Mapped[Decimal | None] = mapped_column(Numeric(18, 8), nullable=True)
     date: Mapped[date] = mapped_column(Date, nullable=False)
 
     created_at: Mapped[datetime] = mapped_column(
@@ -37,6 +44,30 @@ class Investment(Owned, Base):
     transfer: Mapped[InvestmentTransfer | None] = relationship(
         cascade="all, delete-orphan", lazy="selectin", uselist=False
     )
+
+    events: Mapped[list[InvestmentEvent]] = relationship(
+        cascade="all, delete-orphan", lazy="selectin", order_by=InvestmentEvent.id
+    )
+
+    @property
+    def opening_amount(self) -> Decimal:
+        """A aplicação inicial: o que não veio de movimentações posteriores."""
+        return self.amount - sum((e.cost_change for e in self.events), Decimal(0))
+
+    @property
+    def realized_profit(self) -> Decimal:
+        """Lucro das vendas mais os proventos que saíram do investimento."""
+        return sum((
+            e.amount + e.cost_change if e.kind == "withdrawal" else e.amount
+            for e in self.events if e.kind == "withdrawal" or (e.kind == "income" and e.route != "position")
+        ), Decimal(0))
+
+    @property
+    def sold_cost(self) -> Decimal:
+        """Custo do que foi resgatado e saiu dos investimentos."""
+        return -sum((
+            e.cost_change for e in self.events if e.kind == "withdrawal" and e.route in ("account", "none")
+        ), Decimal(0))
 
     @property
     def from_account(self) -> Decimal:

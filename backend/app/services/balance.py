@@ -12,7 +12,10 @@ from decimal import Decimal
 from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
-from app.models import AccountOpening, BalanceItem, Investment, InvestmentTransfer, Transaction, TransactionType
+from app.models import (
+    AccountOpening, BalanceItem, Investment, InvestmentEvent, InvestmentTransfer,
+    Transaction, TransactionType,
+)
 from app.schemas.balance import BalanceLine, BalanceSheet, Breakeven, Verdict
 from app.services import debt
 from app.services.projection import ZERO, Entry, project, rest_of_month
@@ -39,7 +42,7 @@ def total_invested(db: Session) -> Decimal:
 def balance_offset(db: Session, until: date | None = None) -> Decimal:
     """
     Parte do saldo em conta que não vem de receitas e despesas: o saldo inicial
-    das contas, as transferências entre contas próprias e o que foi investido.
+    das contas, as transferências entre contas próprias, o que foi investido e o que voltou.
     """
     openings = select(func.sum(AccountOpening.amount))
     transfers = select(
@@ -48,11 +51,16 @@ def balance_offset(db: Session, until: date | None = None) -> Decimal:
     own = select(func.sum(case(
         (Transaction.type == TransactionType.INCOME, Transaction.amount), else_=-Transaction.amount
     ))).where(Transaction.own_transfer)
+    # Aportes posteriores saem da conta; resgates e proventos entram.
+    moves = select(func.sum(case(
+        (InvestmentEvent.kind == "contribution", -InvestmentEvent.amount), else_=InvestmentEvent.amount
+    ))).where(InvestmentEvent.route == "account")
     if until is not None:
+        moves = moves.where(InvestmentEvent.date <= until)
         own = own.where(Transaction.date <= until)
         openings = openings.where(AccountOpening.date <= until)
         transfers = transfers.where(Investment.date <= until)
-    total = sum(Decimal(db.scalar(stmt) or 0) for stmt in (openings, own))
+    total = sum(Decimal(db.scalar(stmt) or 0) for stmt in (openings, own, moves))
     return total - Decimal(db.scalar(transfers) or 0)
 
 

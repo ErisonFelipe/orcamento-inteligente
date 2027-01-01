@@ -15,7 +15,10 @@ export function InvestmentStatus({ investment }: { investment: InvestmentRead })
   return (
     <div className="space-y-1.5">
       <p className="text-xs text-muted-foreground">
-        {isCash(investment) ? "Em caixa desde" : `${investment.type} · Aplicado em`} {formatDate(investment.date)}
+        {isCash(investment)
+          ? `${investment.rate ? `Rende ${investment.rate}` : "Saldo transitório, sem rendimento informado"} · Em caixa desde`
+          : `${investment.type} · Aplicado em`}{" "}
+        {formatDate(investment.date)}
       </p>
       {pending > 0 && (
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
