@@ -74,6 +74,9 @@ O **Orçamento Inteligente** vai além de um simples caderno de gastos. Ele foi 
   - **Aporte é transferência:** sai do saldo em conta, entra no investimento e não conta como despesa. O que ainda não foi debitado fica como "Aguardando débito na conta" até a baixa; o que já existia antes do app não mexe no saldo.
   - O total separa o que está aplicado do que está parado em caixa.
   - Patrimônio atual, total aportado e rentabilidade aparecem separados: aporte novo não conta como rendimento.
+  - Cada classe mostra o que importa nela: taxa, liquidez e vencimento na renda fixa; quantidade, preço médio e preço atual em ações e cotas.
+  - Aportar mais, resgatar ou vender e registrar proventos, dizendo se o dinheiro passou pela conta, pelo caixa da corretora ou se o saldo já inclui. Tudo fica no histórico e pode ser desfeito.
+  - Lista agrupada por classe ou ordenada por valor, rentabilidade e data.
   - **Rateio de Aportes:** Distribuição do valor transferido entre ativos e cálculo automático do "Caixa da Corretora" (sobra).
   - Painel Anual de Patrimônio Líquido.
 - **Balanço patrimonial ("estou rico?"):**
@@ -161,7 +164,13 @@ Todas as tabelas de dados têm `user_id` (FK para `users`, ON DELETE CASCADE). O
 
 ### Tabela `investments`
 - `id` (PK), `name`, `type` (String: Ações, Renda Fixa, Caixa), `amount` (Numeric 12,2)
+- `rate`, `liquidity` (daily/maturity), `maturity` e `quantity` (Numeric 18,8), todos opcionais
 - `date`, `created_at`, `updated_at`
+
+### Tabela `investment_events`
+- `id` (PK), `investment_id` (FK, ON DELETE CASCADE), `batch` (liga os dois lados de uma troca com o caixa)
+- `kind` (contribution/withdrawal/income/valuation), `route` (account/pending/cash/position/none; só `account` mexe no saldo), `date`, `amount`
+- `cost_change`, `value_change`, `quantity_change`, `pending_change`: o que mudou no investimento, para poder desfazer
 
 ---
 
@@ -195,6 +204,9 @@ Todas as tabelas de dados têm `user_id` (FK para `users`, ON DELETE CASCADE). O
 | `POST` | `/api/v1/simulations` | **Simula um cenário de até 60 meses** |
 | `GET` | `/api/v1/simulations/suggestions` | Sugere onde cortar gastos |
 | `GET` | `/api/v1/investments` | Lista ativos |
+| `POST` | `/api/v1/investments/aportes` | Compra ativos com dinheiro novo e com o caixa |
+| `GET` `POST` | `/api/v1/investments/{id}/events` | Histórico; aportar mais, resgatar ou registrar provento |
+| `DELETE` | `/api/v1/investments/{id}/events/{event_id}` | Desfaz uma movimentação |
 | `POST` | `/api/v1/investments/bulk` | **Cria múltiplos ativos (rateio de aporte)** |
 | `GET` | `/api/v1/dashboard/summary` | Resumo mensal, gráficos e previsão |
 | `GET` | `/api/v1/dashboard/wealth` | **Patrimônio Líquido Anual e Projeções** |
