@@ -19,7 +19,7 @@ const VERDICTS: Record<WealthLevel, { title: string; text: string }> = {
     title: "Ainda não dá para dizer",
     text: "Falta um mês completo de despesas para comparar com o seu patrimônio.",
   },
-  negative: { title: "Não. Você deve mais do que tem", text: "O primeiro passo é zerar essa diferença." },
+  negative: { title: "Ainda não. Suas dívidas superam seus bens", text: "O primeiro passo é zerar essa diferença." },
   starting: { title: "Ainda não. Você está começando", text: "A próxima etapa é ter 6 meses de despesas guardados." },
   building: { title: "Ainda não, mas está construindo", text: "A próxima etapa é cobrir 5 anos de despesas." },
   comfortable: { title: "Quase. Você está confortável", text: "Falta chegar a 25 anos de despesas." },

@@ -83,7 +83,8 @@ O **Orçamento Inteligente** vai além de um simples caderno de gastos. Ele foi 
   - Transações que citam o nome do dono das contas viram transferência: mexem no saldo, mas não são receita nem despesa.
   - Mostra só o nome de quem recebeu ou pagou. A descrição completa do banco continua gravada.
 - **Início e IA:**
-  - Quanto há nas contas hoje (com correção do saldo), patrimônio e veredito.
+  - Quanto há nas contas hoje (com correção do saldo), patrimônio (com a conta que leva a ele) e veredito.
+  - Com mais dívidas do que bens, estima em quantos meses o patrimônio chega a zero no ritmo atual.
   - O que entrou, saiu e sobrou no mês, por categoria e mês a mês.
   - Previsão de 12 meses, só com pelo menos 2 meses completos de histórico.
   - Sugestão automática de categoria (IA) ao digitar a descrição.

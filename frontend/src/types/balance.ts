@@ -25,10 +25,18 @@ export interface BalanceSheet {
   total_assets: string
   total_liabilities: string
   net_worth: string
+  /** Saldo em conta, com sinal. */
+  cash: string
+  /** Se o saldo já foi conferido com o banco, pelo extrato ou digitado. */
+  cash_is_set: boolean
+  /** Receitas lançadas para depois de hoje, ainda neste mês. */
+  month_income_left: string
   monthly_income: string
   monthly_expense: string
   monthly_result: string
   positive_flow: string
   negative_flow: string
   verdict: { level: WealthLevel; months_covered: string | null; target: string | null }
+  /** Só com patrimônio negativo. `months` é null se ele não chega a zero em 30 anos. */
+  breakeven: { has_history: boolean; months: number | null } | null
 }

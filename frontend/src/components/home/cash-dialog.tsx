@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { useSetCash } from "@/hooks/use-organize"
 
-export function CashDialog({ onClose }: { onClose: () => void }) {
+export function CashDialog({ isFirst = false, onClose }: { isFirst?: boolean; onClose: () => void }) {
   const [amount, setAmount] = useState("")
   const setCash = useSetCash()
 
@@ -17,7 +17,7 @@ export function CashDialog({ onClose }: { onClose: () => void }) {
     event.preventDefault()
     setCash.mutate(Number(amount).toFixed(2), {
       onSuccess: () => {
-        toast.success("Saldo corrigido")
+        toast.success(isFirst ? "Saldo definido" : "Saldo corrigido")
         onClose()
       },
       onError: (err) => toast.error(err instanceof Error ? err.message : "Erro ao salvar"),
@@ -28,7 +28,7 @@ export function CashDialog({ onClose }: { onClose: () => void }) {
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Corrigir o saldo</DialogTitle>
+          <DialogTitle>{isFirst ? "Definir o saldo atual" : "Corrigir o saldo"}</DialogTitle>
           <DialogDescription>
             Abra os aplicativos dos bancos e some o saldo de todas as suas contas agora. Não inclua investimentos.
           </DialogDescription>

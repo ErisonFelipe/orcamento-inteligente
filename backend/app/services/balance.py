@@ -5,6 +5,7 @@ Receita e despesa explicam a variação: o resultado do mês (receita - despesa)
 é quanto o patrimônio cresce ou encolhe.
 """
 
+from collections import defaultdict
 from datetime import date
 from decimal import Decimal
 
@@ -12,15 +13,20 @@ from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from app.models import AccountOpening, BalanceItem, Investment, InvestmentTransfer, Transaction, TransactionType
-from app.schemas.balance import BalanceLine, BalanceSheet, Verdict
+from app.schemas.balance import BalanceLine, BalanceSheet, Breakeven, Verdict
 from app.services import debt
-from app.services.projection import ZERO, Entry, project
+from app.services.projection import INCOME, ZERO, Entry, project
 
 # Patrimônio de 25 anos de despesas é a referência usual de independência
 # financeira: equivale a retirar 4% dele por ano.
 RICH_MONTHS = 25 * 12
 COMFORTABLE_MONTHS = 5 * 12
 BUILDING_MONTHS = 6
+
+# Com menos histórico que isso, as médias ainda não permitem prever (a tela
+# inicial usa o mesmo mínimo para a previsão de 12 meses).
+MIN_HISTORY_MONTHS = 2
+BREAKEVEN_HORIZON = 30 * 12
 
 
 def total_invested(db: Session) -> Decimal:
@@ -69,6 +75,36 @@ def judge(net_worth: Decimal, monthly_expense: Decimal) -> Verdict:
     return Verdict(level=level, months_covered=months, target=target)
 
 
+def _is_debt_payment(entry: Entry) -> bool:
+    return entry.is_installment or entry.balance_item_id is not None
+
+
+def find_breakeven(entries: list[Entry], today: date, net_worth: Decimal) -> Breakeven:
+    """
+    Em quantos meses o patrimônio negativo chega a zero, mantido o ritmo atual.
+
+    O patrimônio muda com o saldo previsto. Pagar uma parcela tira do saldo, mas
+    diminui a dívida no mesmo valor, então ela é somada de volta.
+    """
+    projection = project(entries, today, months=BREAKEVEN_HORIZON)
+    if projection.history_months < MIN_HISTORY_MONTHS:
+        return Breakeven(has_history=False, months=None)
+
+    paid_by_month: dict[str, Decimal] = defaultdict(Decimal)
+    for entry in entries:
+        if entry.date > today and _is_debt_payment(entry):
+            paid_by_month[f"{entry.date:%Y-%m}"] += entry.amount
+
+    # Sem o ajuste de saldo, a projeção parte de outro valor; só a variação importa.
+    start = projection.current_balance
+    paid = ZERO
+    for count, month in enumerate([projection.current_month, *projection.months]):
+        paid += paid_by_month[month.label]
+        if net_worth + month.balance - start + paid >= 0:
+            return Breakeven(has_history=True, months=count)
+    return Breakeven(has_history=True, months=None)
+
+
 def get_balance(db: Session, entries: list[Entry], today: date) -> BalanceSheet:
     projection = project(entries, today, months=0, balance_offset=balance_offset(db))
     cash = projection.current_balance
@@ -105,9 +141,15 @@ def get_balance(db: Session, entries: list[Entry], today: date) -> BalanceSheet:
     return BalanceSheet(
         assets=assets, liabilities=liabilities,
         total_assets=total_assets, total_liabilities=total_liabilities, net_worth=net_worth,
+        cash=cash, cash_is_set=db.scalar(select(AccountOpening.account_id).limit(1)) is not None,
+        month_income_left=sum((
+            e.amount for e in entries
+            if e.type == INCOME and e.date > today and (e.date.year, e.date.month) == (today.year, today.month)
+        ), ZERO),
         monthly_income=projection.average_income, monthly_expense=projection.average_expense,
         monthly_result=projection.average_income - projection.average_expense,
         positive_flow=sum((i.monthly_flow for i in items if i.monthly_flow > 0), ZERO),
         negative_flow=-sum((i.monthly_flow for i in items if i.monthly_flow < 0), ZERO),
         verdict=judge(net_worth, projection.average_expense),
+        breakeven=find_breakeven(entries, today, net_worth) if net_worth < 0 else None,
     )

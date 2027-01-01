@@ -207,3 +207,61 @@ def test_recusa_parcelas_invalidas(client, change):
     response = create_debt(client, **change)
     assert response.status_code == 422 and isinstance(response.json()["detail"], str)
     assert get(client)["liabilities"] == []
+
+
+def add_history(add, income, expense):
+    for month in (9, 10, 11):
+        add("Salário", income, "income", f"2026-{month:02d}-05")
+        add("Gastos", expense, "expense", f"2026-{month:02d}-06")
+    # Dezembro já teve os dois, então a sobra volta a contar em janeiro.
+    add("Salário", income, "income", "2026-12-05")
+    add("Gastos", expense, "expense", "2026-12-06")
+
+
+def test_meses_ate_o_patrimonio_zero(client, add):
+    add_history(add, "3000", "2000")  # 4000 em conta, sobram 1000 por mês
+    create(client, "liability", "Empréstimo", "6500")
+    result = get(client)
+    assert Decimal(result["net_worth"]) == -2500
+    assert result["breakeven"] == {"has_history": True, "months": 3}
+
+
+def test_pagar_parcela_nao_atrasa_a_virada(client, add):
+    add_history(add, "3000", "2000")
+    # A parcela sai do saldo e da dívida: o patrimônio melhora os mesmos 1000.
+    create_debt(client, value="6500", flow="-500", next_due="2027-01-10")
+    assert get(client)["breakeven"] == {"has_history": True, "months": 3}
+
+
+def test_sem_sobra_o_patrimonio_nao_vira(client, add):
+    add_history(add, "2000", "2000")
+    create(client, "liability", "Empréstimo", "500")
+    assert get(client)["breakeven"] == {"has_history": True, "months": None}
+
+
+def test_sem_historico_nao_estima_a_virada(client, add):
+    add("Salário", "3000", "income", "2026-12-05")
+    create(client, "liability", "Empréstimo", "5000")
+    assert get(client)["breakeven"] == {"has_history": False, "months": None}
+
+
+def test_patrimonio_positivo_nao_tem_virada(client):
+    create(client, "asset", "Carro", "1000")
+    assert get(client)["breakeven"] is None
+
+
+def test_receita_futura_do_mes_nao_esta_no_saldo(client, add):
+    add("Salário", "4962", "income", "2026-12-20")
+    add("Salário", "4962", "income", "2027-01-20")
+    result = get(client)
+    assert Decimal(result["cash"]) == 0
+    assert Decimal(result["month_income_left"]) == 4962
+
+
+@pytest.mark.parametrize("amount", ["0", "150"])
+def test_saldo_conferido_deixa_de_ser_cobrado(client, amount):
+    assert get(client)["cash_is_set"] is False
+    assert client.put("/api/v1/organize/cash", json={"amount": amount}).status_code == 204
+    result = get(client)
+    assert result["cash_is_set"] is True
+    assert Decimal(result["cash"]) == Decimal(amount)

@@ -60,7 +60,8 @@ def set_cash(db: Session, target: Decimal, current: Decimal, today: date) -> Non
     difference = target - current
     if adjustment:
         adjustment.amount += difference
-    elif difference:
+    else:
+        # Mesmo sem diferença, fica registrado que o saldo foi conferido.
         first = db.scalar(select(func.min(Transaction.date)))
         db.add(AccountOpening(
             account_id=ADJUSTMENT_ID, label="Ajuste de saldo", amount=difference,
