@@ -3,8 +3,10 @@ import { Link } from "react-router-dom"
 
 import { BudgetAlerts } from "@/components/budgets/budget-alerts"
 import { CategoriesCard } from "@/components/home/categories-card"
+import { ForecastSteps, MONTHS_NEEDED } from "@/components/home/forecast-steps"
 import { MonthCard } from "@/components/home/month-card"
 import { FutureCard, HistoryChart } from "@/components/home/months-charts"
+import { DueCard, LatestCard, LimitsCard } from "@/components/home/now-cards"
 import { TodayCards } from "@/components/home/today-cards"
 import { MonthSelector } from "@/components/layout/month-selector"
 import { Button } from "@/components/ui/button"
@@ -59,10 +61,22 @@ export function DashboardPage() {
       ) : <Skeleton className="h-64 w-full rounded-xl" />}
 
       <h2 className="pt-2 text-lg font-semibold">O caminho</h2>
-      <div className="grid items-start gap-4 lg:grid-cols-2">
-        <HistoryChart months={summary.data?.monthly_summary ?? []} />
-        <FutureCard projection={projection.data} />
-      </div>
+      {projection.data.history_months >= MONTHS_NEEDED ? (
+        <div className="grid items-start gap-4 lg:grid-cols-2">
+          <HistoryChart months={summary.data?.monthly_summary ?? []} />
+          <FutureCard projection={projection.data} />
+        </div>
+      ) : (
+        <div className="grid gap-4 lg:grid-cols-2">
+          <ForecastSteps
+            completeMonths={projection.data.history_months} months={summary.data?.monthly_summary ?? []}
+          />
+          <DueCard />
+          <LimitsCard />
+          <LatestCard />
+          <HistoryChart months={summary.data?.monthly_summary ?? []} className="lg:col-span-2" />
+        </div>
+      )}
     </div>
   )
 }
