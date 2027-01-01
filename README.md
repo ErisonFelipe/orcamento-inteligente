@@ -71,7 +71,8 @@ O **Orçamento Inteligente** vai além de um simples caderno de gastos. Ele foi 
   - Sugere as categorias em que cortar rende mais. Nada é gravado nas transações.
 - **Investimentos & Patrimônio:**
   - Gestão de ativos (Ações, Renda Fixa, etc.).
-  - **Aporte é transferência:** sai do saldo em conta, entra no investimento e não conta como despesa. Investimentos anteriores ao app podem ser marcados para não mexer no saldo.
+  - **Aporte é transferência:** sai do saldo em conta, entra no investimento e não conta como despesa. O que ainda não foi debitado fica como "Aguardando débito na conta" até a baixa; o que já existia antes do app não mexe no saldo.
+  - O total separa o que está aplicado do que está parado em caixa.
   - **Rateio de Aportes:** Distribuição do valor transferido entre ativos e cálculo automático do "Caixa da Corretora" (sobra).
   - Painel Anual de Patrimônio Líquido.
 - **Balanço patrimonial ("estou rico?"):**
@@ -152,6 +153,7 @@ Todas as tabelas de dados têm `user_id` (FK para `users`, ON DELETE CASCADE). O
 
 ### Tabela `investment_transfers`
 - `investment_id` (PK e FK, ON DELETE CASCADE), `amount` (Numeric 12,2). Só existe quando o valor que saiu da conta foi informado; sem registro, vale o aporte inteiro
+- `pending` (Numeric 12,2): quanto ainda vai sair da conta, sem efeito no saldo
 
 ### Tabela `budgets`
 - `category_id` (PK e FK, ON DELETE CASCADE), `monthly_limit` (Numeric 12,2), `created_at`, `updated_at`

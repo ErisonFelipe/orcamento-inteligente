@@ -6,6 +6,8 @@ export interface InvestmentCreate {
   current_value?: string | null;
   /** Quanto saiu da conta corrente. Sem valor, o aporte inteiro. */
   from_account?: string | null;
+  /** Quanto ainda vai sair da conta. Não mexe no saldo até a baixa. */
+  pending_debit?: string;
 }
 
 export interface InvestmentUpdate {
@@ -16,6 +18,8 @@ export interface InvestmentUpdate {
   current_value?: string | null;
   /** Quanto saiu da conta corrente. Sem valor, o aporte inteiro. */
   from_account?: string | null;
+  /** Quanto ainda vai sair da conta. Não mexe no saldo até a baixa. */
+  pending_debit?: string;
 }
 
 export interface InvestmentRead {
@@ -25,6 +29,7 @@ export interface InvestmentRead {
   amount: string;
   current_value: string | null;
   from_account: string;
+  pending_debit: string;
   date: string;
   created_at: string;
   updated_at: string;

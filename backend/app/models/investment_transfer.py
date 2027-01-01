@@ -3,6 +3,7 @@ Modelo ORM da tabela `investment_transfers`.
 
 Guarda quanto de um investimento saiu da conta corrente, quando isso difere do
 valor aportado. Sem registro aqui, o aporte inteiro saiu da conta.
+O que não saiu nem está aguardando já era investimento antes do app.
 """
 
 from decimal import Decimal
@@ -22,3 +23,5 @@ class InvestmentTransfer(Base):
         ForeignKey("investments.id", ondelete="CASCADE"), primary_key=True, autoincrement=False
     )
     amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    # Quanto ainda vai sair da conta. Não entra em nenhum cálculo de saldo.
+    pending: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=Decimal(0), server_default="0", nullable=False)
