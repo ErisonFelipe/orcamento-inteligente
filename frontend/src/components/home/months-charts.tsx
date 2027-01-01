@@ -20,7 +20,7 @@ const historyConfig = {
   expense: { label: "Saiu", color: "var(--expense)" },
 } satisfies ChartConfig
 
-export function HistoryChart({ months }: { months: MonthlySummary[] }) {
+export function HistoryChart({ months, className }: { months: MonthlySummary[]; className?: string }) {
   // Parcelas e salários futuros já lançados não são história.
   const today = new Date()
   const current = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`
@@ -30,7 +30,7 @@ export function HistoryChart({ months }: { months: MonthlySummary[] }) {
   if (data.length < 2) return null
 
   return (
-    <Card>
+    <Card className={className}>
       <CardContent>
         <h2 className="mb-4 font-semibold">Mês a mês</h2>
         <ChartContainer config={historyConfig} className="h-56 w-full">
@@ -52,21 +52,6 @@ export function HistoryChart({ months }: { months: MonthlySummary[] }) {
 const projectionConfig = { balance: { label: "Saldo previsto", color: "var(--primary)" } } satisfies ChartConfig
 
 export function FutureCard({ projection }: { projection: ProjectionResponse }) {
-  const months = projection.history_months
-  if (months < 2) {
-    return (
-      <Card>
-        <CardContent>
-          <h2 className="font-semibold">Próximos meses</h2>
-          <p className="text-sm text-muted-foreground">
-            Ainda não dá para prever: o app tem {months === 1 ? "só 1 mês completo" : "menos de 1 mês completo"} de
-            histórico. Com extratos de pelo menos 2 meses completos de todas as contas, a previsão aparece aqui.
-          </p>
-        </CardContent>
-      </Card>
-    )
-  }
-
   const last = Number(projection.projection[projection.projection.length - 1]?.projected_balance ?? 0)
   const net = Number(projection.average_monthly_net)
   const firstNegative = projection.projection.find((item) => Number(item.projected_balance) < 0)
@@ -75,7 +60,7 @@ export function FutureCard({ projection }: { projection: ProjectionResponse }) {
   }))
 
   return (
-    <Card>
+    <Card className="lg:only:col-span-2">
       <CardContent>
         <h2 className="font-semibold">Se nada mudar</h2>
         <p className="mb-4 text-sm text-muted-foreground">
